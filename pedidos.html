@@ -14,7 +14,9 @@
       padding: 6px 10px; border-radius: 5px; border: 1px solid #3b4a5e;
       background: #1b2430; color: #fff; font-size: 13px; text-decoration: none;
     }
+    .nav-group { display: inline-flex; align-items: center; gap: 4px; }
     button { cursor: pointer; font-weight: 600; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
     button.primary { background: #2563eb; border-color: #2563eb; }
     button.success { background: #15803d; border-color: #15803d; }
     button.ghost   { background: #263242; }
@@ -49,11 +51,14 @@
 <body>
   <div class="topbar">
     <button type="button" class="success" id="btnNuevo">+ Nuevo pedido</button>
-    <label style="flex-direction:row;align-items:center;gap:6px;">
-      <span>Pedido:</span>
-      <select id="pedidoSelect"></select>
-    </label>
-    <button type="button" class="ghost" id="btnCargar">Ver / Cargar</button>
+    <div class="nav-group">
+      <button type="button" class="ghost" id="btnPrev" title="Pedido anterior">◀</button>
+      <label style="flex-direction:row;align-items:center;gap:6px;">
+        <span>Pedido:</span>
+        <select id="pedidoSelect"></select>
+      </label>
+      <button type="button" class="ghost" id="btnNext" title="Pedido siguiente">▶</button>
+    </div>
     <a id="linkFormaLibre" href="./forma-libre.html">Abrir forma-libre.html</a>
     <span class="status" id="status">Listo</span>
   </div>
@@ -81,8 +86,16 @@
         <label>Empleado (empleado_nombre)
           <select id="idempleado" required></select>
         </label>
-        <label>Fecha (manual)
-          <input type="date" id="fecha" required />
+        <label>Fecha (teclado: AAAA-MM-DD)
+          <input
+            type="text"
+            id="fecha"
+            inputmode="numeric"
+            autocomplete="off"
+            placeholder="YYYY-MM-DD"
+            pattern="\d{4}-\d{2}-\d{2}"
+            required
+          />
         </label>
         <label>Factura # (preimpreso)
           <input type="number" id="factura" step="1" min="1" placeholder="Ej. 78" />
@@ -101,7 +114,7 @@
         </label>
       </div>
       <div class="hint">
-        Los precios en el formulario y en <code>detalles_pedidos</code> quedan en divisas (sin multiplicar por <code>tasacambio</code>); la conversión a Bs. se aplica al imprimir. Al editar un pedido existente, se mantienen bloqueados <code>idcliente</code>, <code>idempleado</code> y <code>fecha</code>; son editables: <code>factura</code>, <code>tasacambio</code>, <code>observaciones</code> y <code>cancelado</code>.
+        Los precios en el formulario y en <code>detalles_pedidos</code> quedan en divisas (sin multiplicar por <code>tasacambio</code>); la conversión a Bs. se aplica al imprimir. <code>Empleado</code> y <code>Fecha</code> permanecen desbloqueados; la fecha se escribe manualmente como <code>YYYY-MM-DD</code>.
       </div>
     </div>
 
@@ -151,8 +164,14 @@
         ...opts,
         headers: { ...headers, ...(opts.headers || {}) }
       });
-      if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
-      return res.status === 204 ? null : res.json();
+      const text = await res.text();
+      if (!res.ok) throw new Error(`${res.status}: ${text || res.statusText}`);
+      if (!text) return null;
+      try {
+        return JSON.parse(text);
+      } catch {
+        return text;
+      }
     };
 
     const $ = (id) => document.getElementById(id);
@@ -167,14 +186,22 @@
     let clientesMap = new Map();
     let productosList = [];
     let productosMap = new Map();
+    let pedidoIds = [];
     let mode = "create"; // "create" | "edit"
 
     function setStatus(msg) { $("status").textContent = msg; }
 
     function setHeaderLock(isEdit) {
       $("idcliente").disabled = isEdit;
-      $("idempleado").disabled = isEdit;
-      $("fecha").readOnly = isEdit;
+      $("idempleado").disabled = false;
+      $("fecha").readOnly = false;
+    }
+
+    function updateNavButtons() {
+      const sel = $("pedidoSelect");
+      const idx = pedidoIds.indexOf(String(sel.value));
+      $("btnPrev").disabled = pedidoIds.length === 0 || idx <= 0;
+      $("btnNext").disabled = pedidoIds.length === 0 || idx === -1 || idx >= pedidoIds.length - 1;
     }
 
     function syncClienteInfo() {
@@ -182,6 +209,13 @@
       $("cliente_rif").value = c?.rif || "";
       $("cliente_telefono").value = c?.telefono || "";
       $("cliente_direccion").value = c?.direccion || "";
+    }
+
+    function isValidDateYMD(val) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) return false;
+      const [y, m, d] = val.split("-").map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
     }
 
     function validateUniqueProducts() {
@@ -297,10 +331,12 @@
 
     async function loadPedidoList(selectId = null) {
       const rows = await sb("pedidos?select=idpedido,factura&order=idpedido.desc&limit=300");
-      $("pedidoSelect").innerHTML = rows.map((r) =>
+      pedidoIds = (rows || []).map((r) => String(r.idpedido));
+      $("pedidoSelect").innerHTML = (rows || []).map((r) =>
         `<option value="${escapeHtml(r.idpedido)}">#${escapeHtml(r.idpedido)}${r.factura ? ` (Fac ${escapeHtml(r.factura)})` : ""}</option>`
       ).join("");
       if (selectId) $("pedidoSelect").value = String(selectId);
+      updateNavButtons();
     }
 
     function resetToNew() {
@@ -316,11 +352,13 @@
       $("itemsBody").innerHTML = "";
       syncClienteInfo();
       addItemRow({});
+      updateNavButtons();
       setStatus("Modo: Nuevo pedido");
     }
 
     async function loadPedido(idpedido) {
       if (!idpedido) return;
+      setStatus(`Cargando pedido #${idpedido}...`);
       const [pedidos, detalles, vistaRows] = await Promise.all([
         sb(`pedidos?idpedido=eq.${encodeURIComponent(idpedido)}`),
         sb(`detalles_pedidos?idpedido=eq.${encodeURIComponent(idpedido)}&order=codigo.asc`),
@@ -336,6 +374,7 @@
       mode = "edit";
       setHeaderLock(true);
       $("idpedido").value = p.idpedido;
+      $("pedidoSelect").value = String(p.idpedido);
       $("idcliente").value = String(p.idcliente ?? "");
       $("idempleado").value = String(p.idempleado ?? "");
       $("fecha").value = String(p.fecha || "").slice(0, 10);
@@ -349,11 +388,30 @@
       $("itemsBody").innerHTML = "";
       (detalles || []).forEach((d) => addItemRow(d, fallbackNames));
       if (!detalles?.length) addItemRow({});
+      updateNavButtons();
       setStatus(`Editando pedido #${p.idpedido}`);
+    }
+
+    async function stepPedido(delta) {
+      if (!pedidoIds.length) return;
+      const current = String($("pedidoSelect").value);
+      const idx = pedidoIds.indexOf(current);
+      const nextIdx = idx === -1 ? 0 : idx + delta;
+      if (nextIdx < 0 || nextIdx >= pedidoIds.length) return;
+      const nextId = pedidoIds[nextIdx];
+      $("pedidoSelect").value = nextId;
+      updateNavButtons();
+      await loadPedido(nextId);
     }
 
     $("pedidoForm").addEventListener("submit", async (e) => {
       e.preventDefault();
+
+      const fechaVal = $("fecha").value.trim();
+      if (!isValidDateYMD(fechaVal)) {
+        $("fecha").focus();
+        return alert("Introduce una fecha válida en formato YYYY-MM-DD.");
+      }
 
       const dupCode = validateUniqueProducts();
       if (dupCode) {
@@ -378,7 +436,7 @@
           const createPayload = {
             idcliente: $("idcliente").value,
             idempleado: Number($("idempleado").value),
-            fecha: $("fecha").value,
+            fecha: fechaVal,
             factura: $("factura").value === "" ? null : Number($("factura").value),
             tasacambio: Number($("tasacambio").value || 1),
             cancelado: $("cancelado").value === "true",
@@ -393,6 +451,8 @@
           idpedido = created[0].idpedido;
         } else {
           const patchPayload = {
+            idempleado: Number($("idempleado").value),
+            fecha: fechaVal,
             factura: $("factura").value === "" ? null : Number($("factura").value),
             tasacambio: Number($("tasacambio").value || 1),
             cancelado: $("cancelado").value === "true",
@@ -409,6 +469,7 @@
 
         await sb("detalles_pedidos", {
           method: "POST",
+          headers: { Prefer: "return=representation" },
           body: JSON.stringify(lines.map((l) => ({ ...l, idpedido })))
         });
 
@@ -425,7 +486,9 @@
     $("idcliente").addEventListener("change", syncClienteInfo);
     $("btnAddItem").addEventListener("click", () => addItemRow({}));
     $("btnNuevo").addEventListener("click", resetToNew);
-    $("btnCargar").addEventListener("click", () => loadPedido($("pedidoSelect").value));
+    $("pedidoSelect").addEventListener("change", (e) => loadPedido(e.target.value));
+    $("btnPrev").addEventListener("click", () => stepPedido(-1));
+    $("btnNext").addEventListener("click", () => stepPedido(1));
 
     (async () => {
       await loadCatalogs();
@@ -435,4 +498,3 @@
   </script>
 </body>
 </html>
-```[cite: 11, 13]
