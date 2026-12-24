@@ -85,16 +85,32 @@
       width: 215.9mm; overflow: visible; color: #111;
     }
     .bloque-items .items-table { width: 100%; border-collapse: collapse; font-size: 8.8pt; line-height: 1.25; }
-    .bloque-items .items-table tr { position: relative; display: block; height: var(--row-h, 6.5mm); }
+    .bloque-items .items-table tr { 
+      position: relative; 
+      display: block; 
+      min-heigth: var(--row-h,6.5mm); /* mínimo 6.5mm, pero crece si la descripción tiene varias líneas */
+      height: auto; 
+      padding-bottom: 1.5mm; }
+    
+     /* Mantener cantidad, precio y total en posición absoluta fija respecto al inicio de su fila */
     .bloque-items .col_cant,
-    .bloque-items .col_desc,
     .bloque-items .col_prec,
     .bloque-items .col_tot {
-      position: absolute; top: var(--abs-y, 0mm);
-      left: calc(var(--abs-x, 0mm) + var(--dx, 0mm)); width: var(--w, auto);
+      position: absolute;
+      top: var(--abs-y, 0mm);
+      left: calc(var(--abs-x, 0mm) + var(--dx, 0mm));
+      width: var(--w, auto);
     }
     .bloque-items .col_cant { --abs-x: 16.0mm;  --w: 14mm;  text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-    .bloque-items .col_desc { --abs-x: 34.0mm;  --w: 120mm; text-align: left;  white-space: normal; }
+    
+    .bloque-items .col_desc {
+      position: relative;
+      display: block;
+      margin-left: calc(var(--abs-x, 34.0mm) + var(--dx, 0mm));
+      top: var(--abs-y, 0mm);
+      width: var(--w, 120mm);
+      white-space: pre-wrap; /* respeta saltos de línea y ajusta al ancho */
+    }
     .bloque-items .col_prec { --abs-x: 153.0mm; --w: 24mm;  text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .bloque-items .col_tot  { --abs-x: 170.0mm; --w: 35mm;  text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 

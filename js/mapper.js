@@ -27,7 +27,7 @@ export function mapPedidoRows(rows) {
 
     return {
       cantidad,
-      descripcion: [r.codigo, r.nombreproducto].filter(Boolean).join(" — "),
+      descripcion: [r.nombreproducto].filter(Boolean).join(" — "),
       precioventa,
       lineSub,
       lineIva
