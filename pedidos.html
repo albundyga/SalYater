@@ -86,14 +86,14 @@
         <label>Empleado (empleado_nombre)
           <select id="idempleado" required></select>
         </label>
-        <label>Fecha (teclado: AAAA-MM-DD)
+        <label>Fecha (teclado: DD/MM/AAAA)
           <input
             type="text"
             id="fecha"
             inputmode="numeric"
             autocomplete="off"
-            placeholder="YYYY-MM-DD"
-            pattern="\d{4}-\d{2}-\d{2}"
+            placeholder="DD/MM/AAAA"
+            pattern="\d{2}/\d{2}/\d{4}"
             required
           />
         </label>
@@ -114,7 +114,7 @@
         </label>
       </div>
       <div class="hint">
-        Los precios en el formulario y en <code>detalles_pedidos</code> quedan en divisas (sin multiplicar por <code>tasacambio</code>); la conversión a Bs. se aplica al imprimir. <code>Empleado</code> y <code>Fecha</code> permanecen desbloqueados; la fecha se escribe manualmente como <code>YYYY-MM-DD</code>.
+        Los precios en el formulario y en <code>detalles_pedidos</code> quedan en divisas (sin multiplicar por <code>tasacambio</code>); la conversión a Bs. se aplica al imprimir. <code>Empleado</code> y <code>Fecha</code> permanecen desbloqueados; la fecha se escribe manualmente como <code>DD/MM/AAAA</code>.
       </div>
     </div>
 
@@ -181,7 +181,7 @@
       .replace(/&/g, "&")
       .replace(/</g, "<")
       .replace(/>/g, ">")
-      .replace(/"/g, "");
+      .replace(/"/g, "\"");
 
     let clientesMap = new Map();
     let productosList = [];
@@ -211,11 +211,25 @@
       $("cliente_direccion").value = c?.direccion || "";
     }
 
-    function isValidDateYMD(val) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) return false;
-      const [y, m, d] = val.split("-").map(Number);
-      const dt = new Date(Date.UTC(y, m - 1, d));
-      return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+    function toDisplayDate(val) {
+      if (!val) return "";
+      const s = String(val).slice(0, 10);
+      const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      return m ? `${m[3]}/${m[2]}/${m[1]}` : s;
+    }
+
+    function toIsoDate(val) {
+      const s = String(val ?? "").trim();
+      const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+      if (!m) return null;
+      const d = Number(m[1]);
+      const mo = Number(m[2]);
+      const y = Number(m[3]);
+      const dt = new Date(Date.UTC(y, mo - 1, d));
+      if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) {
+        return null;
+      }
+      return `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
     }
 
     function validateUniqueProducts() {
@@ -343,7 +357,11 @@
       mode = "create";
       setHeaderLock(false);
       $("idpedido").value = "";
-      $("fecha").value = new Date().toISOString().slice(0, 10);
+      const now = new Date();
+      const dd = String(now.getDate()).padStart(2, "0");
+      const mm = String(now.getMonth() + 1).padStart(2, "0");
+      const yyyy = now.getFullYear();
+      $("fecha").value = `${dd}/${mm}/${yyyy}`;
       $("factura").value = "";
       $("tasacambio").value = "1.0000";
       $("cancelado").value = "false";
@@ -377,7 +395,7 @@
       $("pedidoSelect").value = String(p.idpedido);
       $("idcliente").value = String(p.idcliente ?? "");
       $("idempleado").value = String(p.idempleado ?? "");
-      $("fecha").value = String(p.fecha || "").slice(0, 10);
+      $("fecha").value = toDisplayDate(p.fecha);
       $("factura").value = p.factura ?? "";
       $("tasacambio").value = p.tasacambio ?? 1;
       $("cancelado").value = String(Boolean(p.cancelado));
@@ -407,10 +425,10 @@
     $("pedidoForm").addEventListener("submit", async (e) => {
       e.preventDefault();
 
-      const fechaVal = $("fecha").value.trim();
-      if (!isValidDateYMD(fechaVal)) {
+      const fechaIso = toIsoDate($("fecha").value);
+      if (!fechaIso) {
         $("fecha").focus();
-        return alert("Introduce una fecha válida en formato YYYY-MM-DD.");
+        return alert("Introduce una fecha válida en formato DD/MM/AAAA.");
       }
 
       const dupCode = validateUniqueProducts();
@@ -436,7 +454,7 @@
           const createPayload = {
             idcliente: $("idcliente").value,
             idempleado: Number($("idempleado").value),
-            fecha: fechaVal,
+            fecha: fechaIso,
             factura: $("factura").value === "" ? null : Number($("factura").value),
             tasacambio: Number($("tasacambio").value || 1),
             cancelado: $("cancelado").value === "true",
@@ -452,7 +470,7 @@
         } else {
           const patchPayload = {
             idempleado: Number($("idempleado").value),
-            fecha: fechaVal,
+            fecha: fechaIso,
             factura: $("factura").value === "" ? null : Number($("factura").value),
             tasacambio: Number($("tasacambio").value || 1),
             cancelado: $("cancelado").value === "true",
