@@ -1,3 +1,18 @@
+import { MAX_ITEMS } from "./config.js";
+
+export function fmtMoney(n) {
+  return Number(n || 0).toLocaleString("es-VE", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+}
+
+export function fmtDate(val) {
+  if (!val) return "";
+  const d = new Date(val);
+  return Number.isNaN(d.getTime()) ? String(val) : d.toLocaleDateString("es-VE");
+}
+
 export function mapPedidoRows(rows) {
   if (!rows || !rows.length) return null;
   const h = rows[0];
