@@ -2,10 +2,10 @@ import { fmtMoney } from "./mapper.js";
 
 function escapeHtml(v) {
   return String(v ?? "")
-    .replace(/&/g, "&")
-    .replace(/</g, "<")
-    .replace(/>/g, ">")
-    .replace(/"/g, """);
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
 export function renderBloque1(header) {
