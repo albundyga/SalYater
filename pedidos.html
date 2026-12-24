@@ -1,11 +1,500 @@
-<label>Fecha (teclado: DD/MM/YYYY)
-  <input
-    type="text"
-    id="fecha"
-    inputmode="numeric"
-    autocomplete="off"
-    placeholder="DD/MM/YYYY"
-    pattern="\d{2}/\d{2}/\d{4}"
-    required
-  />
-</label>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Gestión de Pedidos — SalYater</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Arial, Helvetica, sans-serif; background: #141920; color: #e5e7eb; }
+    .topbar {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+      padding: 12px 16px; background: #0e1318; border-bottom: 1px solid #263242;
+    }
+    .topbar select, .topbar button, .topbar a {
+      padding: 6px 10px; border-radius: 5px; border: 1px solid #3b4a5e;
+      background: #1b2430; color: #fff; font-size: 13px; text-decoration: none;
+    }
+    .nav-group { display: inline-flex; align-items: center; gap: 4px; }
+    button { cursor: pointer; font-weight: 600; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.primary { background: #2563eb; border-color: #2563eb; }
+    button.success { background: #15803d; border-color: #15803d; }
+    button.ghost   { background: #263242; }
+    .status { margin-left: auto; font-size: 12px; color: #93c5fd; }
+
+    .container { max-width: 1140px; margin: 18px auto; padding: 0 14px 40px; }
+    .card {
+      background: #18202b; border: 1px solid #2a3748; border-radius: 8px;
+      padding: 14px 16px; margin-bottom: 14px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 15px; color: #93c5fd; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #cbd5e1; }
+    input, select, textarea {
+      padding: 7px 8px; border-radius: 5px; border: 1px solid #3b4a5e;
+      background: #0f151d; color: #fff; font-size: 13px;
+    }
+    input[readonly], select[disabled] { background: #131a24; color: #94a3b8; opacity: 1; }
+    textarea { min-height: 66px; resize: vertical; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border-bottom: 1px solid #283546; padding: 7px 6px; text-align: left; vertical-align: middle; }
+    th { color: #93c5fd; font-size: 12px; }
+    td input, td select { width: 100%; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .totals { display: flex; justify-content: flex-end; gap: 24px; margin-top: 12px; font-size: 14px; }
+    .totals strong { color: #fff; }
+    .actions { display: flex; gap: 10px; justify-content: flex-end; }
+    .hint { font-size: 12px; color: #94a3b8; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <button type="button" class="success" id="btnNuevo">+ Nuevo pedido</button>
+    <div class="nav-group">
+      <button type="button" class="ghost" id="btnPrev" title="Pedido anterior">◀</button>
+      <label style="flex-direction:row;align-items:center;gap:6px;">
+        <span>Pedido:</span>
+        <select id="pedidoSelect"></select>
+      </label>
+      <button type="button" class="ghost" id="btnNext" title="Pedido siguiente">▶</button>
+    </div>
+    <a id="linkFormaLibre" href="./forma-libre.html">Abrir forma-libre.html</a>
+    <span class="status" id="status">Listo</span>
+  </div>
+
+  <form class="container" id="pedidoForm">
+    <div class="card">
+      <h2>Datos del pedido y cliente (vista_pedido_impresion → public.pedidos)</h2>
+      <div class="grid">
+        <label>ID Pedido
+          <input type="number" id="idpedido" readonly placeholder="Auto" />
+        </label>
+        <label>Cliente (existente)
+          <select id="idcliente" required></select>
+        </label>
+        <label>RIF (cliente_rif)
+          <input type="text" id="cliente_rif" readonly />
+        </label>
+        <label>Teléfono (cliente_telefono)
+          <input type="text" id="cliente_telefono" readonly />
+        </label>
+        <label style="grid-column: span 2;">Dirección (cliente_direccion)
+          <input type="text" id="cliente_direccion" readonly />
+        </label>
+
+        <label>Empleado (empleado_nombre)
+          <select id="idempleado" required></select>
+        </label>
+        <label>Fecha (teclado: AAAA-MM-DD)
+          <input
+            type="text"
+            id="fecha"
+            inputmode="numeric"
+            autocomplete="off"
+            placeholder="YYYY-MM-DD"
+            pattern="\d{4}-\d{2}-\d{2}"
+            required
+          />
+        </label>
+        <label>Factura # (preimpreso)
+          <input type="number" id="factura" step="1" min="1" placeholder="Ej. 78" />
+        </label>
+        <label>Tasa de cambio (manual)
+          <input type="number" id="tasacambio" step="0.0001" min="0.0001" value="1.0000" required />
+        </label>
+        <label>Cancelado
+          <select id="cancelado">
+            <option value="false">No</option>
+            <option value="true">Sí</option>
+          </select>
+        </label>
+        <label style="grid-column: 1 / -1;">Observaciones
+          <textarea id="observaciones" placeholder="Observaciones del pedido/factura..."></textarea>
+        </label>
+      </div>
+      <div class="hint">
+        Los precios en el formulario y en <code>detalles_pedidos</code> quedan en divisas (sin multiplicar por <code>tasacambio</code>); la conversión a Bs. se aplica al imprimir. <code>Empleado</code> y <code>Fecha</code> permanecen desbloqueados; la fecha se escribe manualmente como <code>YYYY-MM-DD</code>.
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <h2 style="margin:0;">Detalles (public.detalles_pedidos — PK: idpedido, codigo)</h2>
+        <button type="button" class="primary" id="btnAddItem">+ Agregar producto</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th style="width:38%;">Producto</th>
+            <th style="width:10%;">Cantidad</th>
+            <th style="width:14%;">Precio venta (divisas)</th>
+            <th style="width:11%;">Descuento</th>
+            <th style="width:10%;">IVA (frac.)</th>
+            <th style="width:13%;" class="num">Subtotal línea</th>
+            <th style="width:4%;"></th>
+          </tr>
+        </thead>
+        <tbody id="itemsBody"></tbody>
+      </table>
+
+      <div class="totals">
+        <div>Subtotal: <strong id="sumSub">0,00</strong></div>
+        <div>IVA: <strong id="sumIva">0,00</strong></div>
+        <div>Total: <strong id="sumTotal">0,00</strong></div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button type="submit" class="success" id="btnGuardar">Guardar pedido</button>
+    </div>
+  </form>
+
+  <script type="module">
+    import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./js/config.js";
+
+    const headers = {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+      "Content-Type": "application/json"
+    };
+
+    const sb = async (path, opts = {}) => {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+        ...opts,
+        headers: { ...headers, ...(opts.headers || {}) }
+      });
+      const text = await res.text();
+      if (!res.ok) throw new Error(`${res.status}: ${text || res.statusText}`);
+      if (!text) return null;
+      try {
+        return JSON.parse(text);
+      } catch {
+        return text;
+      }
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const normCode = (v) => String(v ?? "").trim().toUpperCase();
+    const fmt = (n) => Number(n || 0).toLocaleString("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const escapeHtml = (v) => String(v ?? "")
+      .replace(/&/g, "&")
+      .replace(/</g, "<")
+      .replace(/>/g, ">")
+      .replace(/"/g, "");
+
+    let clientesMap = new Map();
+    let productosList = [];
+    let productosMap = new Map();
+    let pedidoIds = [];
+    let mode = "create"; // "create" | "edit"
+
+    function setStatus(msg) { $("status").textContent = msg; }
+
+    function setHeaderLock(isEdit) {
+      $("idcliente").disabled = isEdit;
+      $("idempleado").disabled = false;
+      $("fecha").readOnly = false;
+    }
+
+    function updateNavButtons() {
+      const sel = $("pedidoSelect");
+      const idx = pedidoIds.indexOf(String(sel.value));
+      $("btnPrev").disabled = pedidoIds.length === 0 || idx <= 0;
+      $("btnNext").disabled = pedidoIds.length === 0 || idx === -1 || idx >= pedidoIds.length - 1;
+    }
+
+    function syncClienteInfo() {
+      const c = clientesMap.get(String($("idcliente").value));
+      $("cliente_rif").value = c?.rif || "";
+      $("cliente_telefono").value = c?.telefono || "";
+      $("cliente_direccion").value = c?.direccion || "";
+    }
+
+    function isValidDateYMD(val) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) return false;
+      const [y, m, d] = val.split("-").map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+    }
+
+    function validateUniqueProducts() {
+      const codes = [...$("itemsBody").querySelectorAll(".sel-prod")].map((s) => normCode(s.value));
+      const seen = new Set();
+      for (const code of codes) {
+        if (!code) continue;
+        if (seen.has(code)) return code;
+        seen.add(code);
+      }
+      return null;
+    }
+
+    function recalc() {
+      let sub = 0;
+      let iva = 0;
+
+      for (const tr of $("itemsBody").querySelectorAll("tr")) {
+        const cant = Number(tr.querySelector(".inp-cant").value || 0);
+        const precio = Number(tr.querySelector(".inp-precio").value || 0);
+        const desc = Number(tr.querySelector(".inp-desc").value || 0);
+        const fIva = Number(tr.querySelector(".inp-iva").value ?? 0.16);
+
+        const lineSub = Math.max(0, cant * precio - desc);
+        tr.querySelector(".line-sub").textContent = fmt(lineSub);
+
+        sub += lineSub;
+        iva += lineSub * fIva;
+      }
+
+      $("sumSub").textContent = fmt(sub);
+      $("sumIva").textContent = fmt(iva);
+      $("sumTotal").textContent = fmt(sub + iva);
+    }
+
+    function addItemRow(item = {}, fallbackNames = new Map()) {
+      const tr = document.createElement("tr");
+      const targetCode = normCode(item.codigo);
+      const existsInCatalog = targetCode && productosMap.has(targetCode);
+      const fallbackLabel = fallbackNames.get(targetCode) || item.nombreproducto || targetCode;
+
+      const extraOpt = targetCode && !existsInCatalog
+        ? `<option value="${escapeHtml(item.codigo)}" selected>${escapeHtml(fallbackLabel)}</option>`
+        : "";
+
+      const options = extraOpt + productosList.map((p) => {
+        const pCode = normCode(p.codigo);
+        const sel = existsInCatalog && pCode === targetCode ? "selected" : "";
+        return `<option value="${escapeHtml(p.codigo)}" ${sel}>${escapeHtml(p.nombreproducto)}</option>`;
+      }).join("");
+
+      const initialCode = existsInCatalog ? targetCode : normCode(productosList[0]?.codigo);
+      const prod = productosMap.get(initialCode);
+      const snapshotPrice = item.precioventa != null
+        ? Number(item.precioventa)
+        : Number(prod?.preciounidad || 0);
+
+      tr.innerHTML = `
+        <td><select class="sel-prod" required>${options}</select></td>
+        <td><input type="number" class="inp-cant" step="0.01" min="0.01" value="${item.cantidad ?? 1}" required /></td>
+        <td><input type="number" class="inp-precio" step="0.01" min="0" value="${snapshotPrice.toFixed(2)}" required /></td>
+        <td><input type="number" class="inp-desc" step="0.01" min="0" value="${item.descuento ?? 0}" /></td>
+        <td><input type="number" class="inp-iva" step="0.01" min="0" max="1" value="${item.fraccioniva ?? 0.16}" /></td>
+        <td class="num line-sub">0,00</td>
+        <td><button type="button" class="ghost btn-del">✕</button></td>
+      `;
+
+      const selProd = tr.querySelector(".sel-prod");
+      const inpPrecio = tr.querySelector(".inp-precio");
+
+      selProd.addEventListener("change", () => {
+        const p = productosMap.get(normCode(selProd.value));
+        if (p) {
+          inpPrecio.value = Number(p.preciounidad || 0).toFixed(2);
+        }
+        recalc();
+      });
+
+      tr.querySelectorAll(".inp-cant, .inp-precio, .inp-desc, .inp-iva").forEach((el) => {
+        el.addEventListener("input", recalc);
+      });
+
+      tr.querySelector(".btn-del").addEventListener("click", () => {
+        tr.remove();
+        recalc();
+      });
+
+      $("itemsBody").appendChild(tr);
+      recalc();
+    }
+
+    async function loadCatalogs() {
+      const [clientes, empleados, productos] = await Promise.all([
+        sb("clientes?select=idcliente,nombrecompania,direccion,telefono,rif&order=nombrecompania.asc"),
+        sb("empleados?select=idempleado,nombre&order=nombre.asc"),
+        sb("productos?select=codigo,nombreproducto,preciounidad&order=nombreproducto.asc")
+      ]);
+
+      clientesMap = new Map(clientes.map((c) => [String(c.idcliente), c]));
+      productosList = productos || [];
+      productosMap = new Map(productosList.map((p) => [normCode(p.codigo), p]));
+
+      $("idcliente").innerHTML = clientes.map((c) =>
+        `<option value="${escapeHtml(c.idcliente)}">${escapeHtml(c.nombrecompania)} (${escapeHtml(c.idcliente)})</option>`
+      ).join("");
+
+      $("idempleado").innerHTML = empleados.map((e) =>
+        `<option value="${escapeHtml(e.idempleado)}">${escapeHtml(e.nombre)}</option>`
+      ).join("");
+
+      syncClienteInfo();
+    }
+
+    async function loadPedidoList(selectId = null) {
+      const rows = await sb("pedidos?select=idpedido,factura&order=idpedido.desc&limit=300");
+      pedidoIds = (rows || []).map((r) => String(r.idpedido));
+      $("pedidoSelect").innerHTML = (rows || []).map((r) =>
+        `<option value="${escapeHtml(r.idpedido)}">#${escapeHtml(r.idpedido)}${r.factura ? ` (Fac ${escapeHtml(r.factura)})` : ""}</option>`
+      ).join("");
+      if (selectId) $("pedidoSelect").value = String(selectId);
+      updateNavButtons();
+    }
+
+    function resetToNew() {
+      mode = "create";
+      setHeaderLock(false);
+      $("idpedido").value = "";
+      $("fecha").value = new Date().toISOString().slice(0, 10);
+      $("factura").value = "";
+      $("tasacambio").value = "1.0000";
+      $("cancelado").value = "false";
+      $("observaciones").value = "";
+      $("linkFormaLibre").href = "./forma-libre.html";
+      $("itemsBody").innerHTML = "";
+      syncClienteInfo();
+      addItemRow({});
+      updateNavButtons();
+      setStatus("Modo: Nuevo pedido");
+    }
+
+    async function loadPedido(idpedido) {
+      if (!idpedido) return;
+      setStatus(`Cargando pedido #${idpedido}...`);
+      const [pedidos, detalles, vistaRows] = await Promise.all([
+        sb(`pedidos?idpedido=eq.${encodeURIComponent(idpedido)}`),
+        sb(`detalles_pedidos?idpedido=eq.${encodeURIComponent(idpedido)}&order=codigo.asc`),
+        sb(`vista_pedido_impresion?idpedido=eq.${encodeURIComponent(idpedido)}&select=codigo,nombreproducto`).catch(() => [])
+      ]);
+      const p = pedidos?.[0];
+      if (!p) return;
+
+      const fallbackNames = new Map(
+        (vistaRows || []).map((v) => [normCode(v.codigo), v.nombreproducto])
+      );
+
+      mode = "edit";
+      setHeaderLock(true);
+      $("idpedido").value = p.idpedido;
+      $("pedidoSelect").value = String(p.idpedido);
+      $("idcliente").value = String(p.idcliente ?? "");
+      $("idempleado").value = String(p.idempleado ?? "");
+      $("fecha").value = String(p.fecha || "").slice(0, 10);
+      $("factura").value = p.factura ?? "";
+      $("tasacambio").value = p.tasacambio ?? 1;
+      $("cancelado").value = String(Boolean(p.cancelado));
+      $("observaciones").value = p.observaciones || "";
+      $("linkFormaLibre").href = `./forma-libre.html?idpedido=${encodeURIComponent(p.idpedido)}`;
+      syncClienteInfo();
+
+      $("itemsBody").innerHTML = "";
+      (detalles || []).forEach((d) => addItemRow(d, fallbackNames));
+      if (!detalles?.length) addItemRow({});
+      updateNavButtons();
+      setStatus(`Editando pedido #${p.idpedido}`);
+    }
+
+    async function stepPedido(delta) {
+      if (!pedidoIds.length) return;
+      const current = String($("pedidoSelect").value);
+      const idx = pedidoIds.indexOf(current);
+      const nextIdx = idx === -1 ? 0 : idx + delta;
+      if (nextIdx < 0 || nextIdx >= pedidoIds.length) return;
+      const nextId = pedidoIds[nextIdx];
+      $("pedidoSelect").value = nextId;
+      updateNavButtons();
+      await loadPedido(nextId);
+    }
+
+    $("pedidoForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const fechaVal = $("fecha").value.trim();
+      if (!isValidDateYMD(fechaVal)) {
+        $("fecha").focus();
+        return alert("Introduce una fecha válida en formato YYYY-MM-DD.");
+      }
+
+      const dupCode = validateUniqueProducts();
+      if (dupCode) {
+        return alert(`No se puede repetir el producto "${dupCode}" en el mismo pedido (PK: idpedido, codigo).`);
+      }
+
+      const lines = [...$("itemsBody").querySelectorAll("tr")].map((tr) => ({
+        codigo: tr.querySelector(".sel-prod").value,
+        cantidad: Number(tr.querySelector(".inp-cant").value || 0),
+        precioventa: Number(tr.querySelector(".inp-precio").value || 0),
+        descuento: Number(tr.querySelector(".inp-desc").value || 0),
+        fraccioniva: Number(tr.querySelector(".inp-iva").value ?? 0.16)
+      }));
+
+      if (!lines.length) return alert("Agrega al menos un producto.");
+
+      try {
+        setStatus("Guardando...");
+        let idpedido = Number($("idpedido").value);
+
+        if (mode === "create") {
+          const createPayload = {
+            idcliente: $("idcliente").value,
+            idempleado: Number($("idempleado").value),
+            fecha: fechaVal,
+            factura: $("factura").value === "" ? null : Number($("factura").value),
+            tasacambio: Number($("tasacambio").value || 1),
+            cancelado: $("cancelado").value === "true",
+            observaciones: $("observaciones").value || null
+          };
+
+          const created = await sb("pedidos", {
+            method: "POST",
+            headers: { Prefer: "return=representation" },
+            body: JSON.stringify(createPayload)
+          });
+          idpedido = created[0].idpedido;
+        } else {
+          const patchPayload = {
+            idempleado: Number($("idempleado").value),
+            fecha: fechaVal,
+            factura: $("factura").value === "" ? null : Number($("factura").value),
+            tasacambio: Number($("tasacambio").value || 1),
+            cancelado: $("cancelado").value === "true",
+            observaciones: $("observaciones").value || null
+          };
+
+          await sb(`pedidos?idpedido=eq.${idpedido}`, {
+            method: "PATCH",
+            body: JSON.stringify(patchPayload)
+          });
+
+          await sb(`detalles_pedidos?idpedido=eq.${idpedido}`, { method: "DELETE" });
+        }
+
+        await sb("detalles_pedidos", {
+          method: "POST",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify(lines.map((l) => ({ ...l, idpedido })))
+        });
+
+        await loadPedidoList(idpedido);
+        await loadPedido(idpedido);
+        setStatus(`Guardado pedido #${idpedido}`);
+      } catch (err) {
+        console.error(err);
+        setStatus("Error al guardar");
+        alert(`No se pudo guardar: ${err.message}`);
+      }
+    });
+
+    $("idcliente").addEventListener("change", syncClienteInfo);
+    $("btnAddItem").addEventListener("click", () => addItemRow({}));
+    $("btnNuevo").addEventListener("click", resetToNew);
+    $("pedidoSelect").addEventListener("change", (e) => loadPedido(e.target.value));
+    $("btnPrev").addEventListener("click", () => stepPedido(-1));
+    $("btnNext").addEventListener("click", () => stepPedido(1));
+
+    (async () => {
+      await loadCatalogs();
+      await loadPedidoList();
+      resetToNew();
+    })();
+  </script>
+</body>
+</html>
