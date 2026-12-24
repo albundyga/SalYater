@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Factura Forma Libre — Bloque 2 (Productos)</title>
+  <style>
+    :root {
+      --pad-top: 30.01mm;
+      --pad-bottom: 97.00mm;
+      --pad-left: 10mm;
+      --pad-right: 10.6mm;
+      --calco-opacity: 0.25;
+      --calco-fit: contain;
+      --calco-scale: 1;
+      --calco-x: 0mm;
+      --calco-y: -26mm;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: #1f242d;
+      font-family: Arial, Helvetica, sans-serif;
+      color: #111;
+    }
+
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 10px;
+      align-items: center;
+      padding: 10px 14px;
+      background: #11161d;
+      color: #fff;
+      border-bottom: 1px solid #2d3748;
+      font-size: 12px;
+    }
+
+    .toolbar label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .toolbar input[type="text"],
+    .toolbar input[type="number"],
+    .toolbar select {
+      padding: 4px 6px;
+      border-radius: 4px;
+      border: 1px solid #4a5568;
+      background: #1a202c;
+      color: #fff;
+      font-size: 12px;
+    }
+
+    .toolbar input[type="number"] { width: 64px; }
+    .toolbar input[type="text"] { width: 165px; }
+
+    .toolbar button {
+      padding: 5px 9px;
+      border: 0;
+      border-radius: 4px;
+      background: #2563eb;
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 12px;
+    }
+
+    .toolbar button.secondary { background: #374151; }
+    .toolbar button.danger { background: #991b1b; }
+
+    .status-pill {
+      margin-left: auto;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #1f2937;
+      border: 1px solid #374151;
+      color: #93c5fd;
+      font-size: 11px;
+    }
+
+    .stage {
+      display: flex;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .sheet {
+      position: relative;
+      width: 215.9mm;
+      height: 279.4mm;
+      background: #fff;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+    }
+
+    .calco-bg {
+      display: none;
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      width: 100%;
+      height: 100%;
+      object-fit: var(--calco-fit, contain);
+      opacity: var(--calco-opacity);
+      transform: translate(var(--calco-x, 0mm), var(--calco-y, 0mm)) scale(var(--calco-scale, 1));
+      transform-origin: center center;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .sheet.show-calco .calco-bg { display: block; }
+
+    .content {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* BLOQUE 1: Ubicaciones absolutas calculadas a mano. Funcionales a la perfección en plantilla impresa*/
+    .bloque-header .abs {
+      position: absolute;
+      left: calc(var(--abs-x, 0mm) + var(--dx, 0mm));
+      top: calc(var(--abs-y, 0mm) + var(--dy, 0mm));
+      width: var(--w, auto);
+      min-height: var(--h, auto);
+      white-space: nowrap;
+      line-height: 1.25;
+    }
+
+    #cliente_nombre    { --abs-x: 30.0mm;  --abs-y: 36.01mm; font-size: 9.5pt; }
+    #cliente_direccion { --abs-x: 30.0mm;  --abs-y: 46.51mm; font-size: 9.5pt; white-space: normal; width: 92mm; }
+    #cliente_telefono  { --abs-x: 30.0mm;  --abs-y: 57.51mm; font-size: 8.8pt; }
+    #cliente_rif       { --abs-x: 60.5mm;  --abs-y: 57.51mm; font-size: 8.8pt; }
+
+    #idpedido          { --abs-x: 114.0mm; --abs-y: 47.01mm; font-size: 8.8pt; }
+    #empleado_nombre   { --abs-x: 114.0mm; --abs-y: 51.51mm; font-size: 8.8pt; }
+    #fecha             { --abs-x: 165.0mm; --abs-y: 40.01mm; font-size: 9.5pt; }
+    #factura           { --abs-x: 150.5mm; --abs-y: 47.01mm; font-size: 9.5pt; }
+    #tasacambio        { --abs-x: 150.5mm; --abs-y: 51.51mm; font-size: 8.8pt; }
+
+    /* BLOQUE 2: Detalle de productos — columnas individualizadas por posición absoluta */
+    .bloque-items {
+      display: block !important;
+      visibility: visible !important;
+      color: #111111 !important;
+      position: absolute;
+      left: 0mm;
+      top: 83.0mm; /* Altura inicial de la primera fila respecto a la hoja. ajustada de 68 a 83 */
+      width: 215.9mm;
+      overflow: visible;
+    }
+
+    .bloque-items .items-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 8.8pt;
+      line-height: 1.25;
+    }
+
+    .bloque-items .items-table tr {
+      position: relative;
+      display: block;
+      height: 6.5mm; /* Separación vertical entre renglones; ajústalo a tu plantilla */
+    }
+
+    /* Cada columna se posiciona de forma independiente en X (mm) respecto al borde izquierdo de la hoja */
+    .bloque-items .col_cant,
+    .bloque-items .col_desc,
+    .bloque-items .col_prec,
+    .bloque-items .col_tot {
+      position: absolute;
+      top: var(--abs-y, 0mm);
+      left: var(--abs-x, 0mm);
+      width: var(--w, auto);
+    }
+
+    .bloque-items .col_cant { --abs-x: 16.0mm;  --abs-y: 0mm; --w: 14mm;  text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .bloque-items .col_desc { --abs-x: 34.0mm;  --abs-y: 0mm; --w: 120mm; text-align: left;  white-space: normal; }
+    .bloque-items .col_prec { --abs-x: 153.0mm; --abs-y: 0mm; --w: 24mm;  text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .bloque-items .col_tot  { --abs-x: 170.0mm; --abs-y: 0mm; --w: 35mm;  text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+    /* BLOQUE 3: Pie de página — ubicación absoluta a mano */
+    .bloque-footer {
+      display: block !important;
+      color: #111111 !important;
+      visibility: visible !important;
+    }
+
+    .bloque-footer .abs {
+      position: absolute;
+      left: var(--abs-x, 0mm);
+      top: var(--abs-y, 0mm);
+      right: auto;
+      bottom: auto;
+      transform: none;
+      line-height: 1.25;
+    }
+
+    #observaciones { --abs-x: 35.0mm;  --abs-y: 168.5mm; width: 106mm; white-space: pre-line; font-size: 8pt; }
+    #subtotal_doc  { --abs-x: 170.0mm; --abs-y: 173.0mm; width: 35mm;  text-align: right; font-variant-numeric: tabular-nums; font-size: 9.2pt; }
+    #alicuota      { --abs-x: 139.0mm; --abs-y: 181.0mm; width: 16mm;  text-align: right; white-space: nowrap; font-weight: 600; font-size: 10pt; }
+    #iva_doc       { --abs-x: 170.0mm; --abs-y: 181.0mm; width: 35mm;  text-align: right; font-variant-numeric: tabular-nums; font-size: 9.2pt; }
+    #total_doc     { --abs-x: 170.0mm; --abs-y: 189.0mm; width: 35mm;  text-align: right; font-variant-numeric: tabular-nums; font-size: 9.5pt; font-weight: 700; }
+
+    .table-panel {
+      max-width: 215.9mm;
+      margin: 0 auto 28px;
+      background: #11161d;
+      color: #e5e7eb;
+      border: 1px solid #2d3748;
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 12px;
+    }
+
+    .table-panel h3 {
+      margin: 0 0 8px;
+      font-size: 13px;
+      color: #93c5fd;
+    }
+
+    .table-panel table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .table-panel th, .table-panel td {
+      border-bottom: 1px solid #263040;
+      padding: 5px 8px;
+      text-align: left;
+    }
+
+    @page {
+      size: letter portrait;
+      margin: 0;
+    }
+
+    @media print {
+      body { background: #fff; }
+      .toolbar, .calco-bg, .table-panel { display: none !important; }
+      .stage { padding: 0; }
+      .sheet { box-shadow: none; page-break-after: always; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <label>Impresora: <select id="printerSelect"></select></label>
+    <input type="text" id="newPrinterName" placeholder="Nueva impresora..." />
+    <button type="button" class="secondary" id="addPrinterBtn">+ Perfil</button>
+
+    <label>
+      Campo:
+      <select id="fieldSelect">
+        <option value="cliente_nombre">cliente_nombre</option>
+        <option value="cliente_direccion">cliente_direccion</option>
+        <option value="cliente_telefono">cliente_telefono</option>
+        <option value="cliente_rif">cliente_rif</option>
+        <option value="idpedido">idpedido</option>
+        <option value="fecha">fecha</option>
+        <option value="empleado_nombre">empleado_nombre</option>
+        <option value="factura">factura</option>
+        <option value="tasacambio">tasacambio</option>
+        <option value="itemsBody">itemsBody (bloque)</option>
+        <option value="col_cant">col_cant (cantidad)</option>
+        <option value="col_desc">col_desc (descripcion)</option>
+        <option value="col_prec">col_prec (precio)</option>
+        <option value="col_tot">col_tot (total)</option>
+        <option value="observaciones">observaciones</option>
+        <option value="totals">totals</option>
+        <option value="alicuota">alicuota (IVA %)</option>
+      </select>
+    </label>
+
+    <label>X (mm): <input type="number" id="fieldX" step="0.5" value="0" /></label>
+    <label>Y (mm): <input type="number" id="fieldY" step="0.5" value="0" /></label>
+    <label>Ancho (mm): <input type="number" id="fieldW" step="1" min="0" value="0" title="0 = auto" /></label>
+    <label>Alto min (mm): <input type="number" id="fieldH" step="1" min="0" value="0" title="0 = auto" /></label>
+
+    <button type="button" class="secondary" id="resetFieldBtn">Reset campo</button>
+    <button type="button" class="danger" id="resetPrinterBtn">Borrar perfil</button>
+
+    <label><input type="checkbox" id="toggleCalco" /> Calco</label>
+    <input type="file" id="calcoFile" accept="image/*" />
+    <label>Escala calco (%): <input type="number" id="calcoScale" step="2" min="20" max="200" value="100" /></label>
+    <label>Calco X (mm): <input type="number" id="calcoX" step="1" value="0" /></label>
+    <label>Calco Y (mm): <input type="number" id="calcoY" step="1" value="-26" /></label>
+    <label>
+      Ajuste:
+      <select id="calcoFit">
+        <option value="contain" selected>Proporción real (contain)</option>
+        <option value="cover">Llenar (cover)</option>
+        <option value="fill">Estirar (fill)</option>
+      </select>
+    </label>
+
+    <button type="button" class="secondary" id="exportJsonBtn">Exportar JSON</button>
+    <button type="button" class="secondary" id="importJsonBtn">Importar JSON</button>
+    <input type="file" id="importJsonFile" accept="application/json" style="display:none" />
+
+    <button type="button" onclick="window.print()">Imprimir</button>
+    <span class="status-pill" id="dbStatus">IndexedDB: cargando...</span>
+  </div>
+
+  <div class="stage">
+    <div class="sheet" id="sheet">
+      <img class="calco-bg" id="calcoImg" alt="Calco forma libre" />
+      <div class="content">
+        <!-- BLOQUE 1 oculto por comentario durante la edicion. Ya finalizado -->
+        <section class="bloque-header" aria-label="Encabezado">
+          <span id="cliente_nombre" class="abs" data-cal>INIA</span>
+          <span id="cliente_direccion" class="abs" data-cal>AV. UNIVERSIDAD VIA EL LIMON, MARACAY</span>
+          <span id="cliente_telefono" class="abs" data-cal>0243-2474111</span>
+          <span id="cliente_rif" class="abs" data-cal>G-20000095-3</span>
+
+          <span id="idpedido" class="abs" data-cal>764</span>
+          <span id="fecha" class="abs" data-cal>17/12/2026</span>
+          <span id="empleado_nombre" class="abs" data-cal>Arias Quintero</span>
+          <span id="factura" class="abs" data-cal>FACTURA # 000077</span>
+          <span id="tasacambio" class="abs" data-cal>Tasa: 1.0000</span>
+        </section>
+
+        <section class="bloque-items" aria-label="Detalle de productos">
+          <table class="items-table">
+            <tbody id="itemsBody" data-cal>
+              <tr>
+                <td class="col_cant">2</td>
+                <td class="col_desc">PRODUCTO DE PRUEBA 1 — DESCRIPCION LARGA PARA VERIFICAR ANCHO</td>
+                <td class="col_prec">15.000,00</td>
+                <td class="col_tot">30.000,00</td>
+              </tr>
+              <tr>
+                <td class="col_cant">1</td>
+                <td class="col_desc">PRODUCTO DE PRUEBA 2</td>
+                <td class="col_prec">10.995,75</td>
+                <td class="col_tot">10.995,75</td>
+              </tr>
+              <tr>
+                <td class="col_cant">3</td>
+                <td class="col_desc">SERVICIO DE PRUEBA 3</td>
+                <td class="col_prec">2.000,00</td>
+                <td class="col_tot">6.000,00</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+        <!-- BLOQUE 3 finalizado la edicion -->
+        <section class="bloque-footer" aria-label="Pie de pagina">
+          <span id="observaciones" class="abs" data-cal>OBSERVACIONES: PRUEBA DE IMPRESION DE FACTURA EN FORMA LIBRE.</span>
+          <strong id="subtotal_doc" class="abs" data-cal="totals">46.995,75</strong>
+          <span id="alicuota" class="abs" data-cal>16%</span>
+          <strong id="iva_doc" class="abs" data-cal="totals">7.519,32</strong>
+          <strong id="total_doc" class="abs" data-cal="totals">54.515,07</strong>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div class="table-panel">
+    <h3>Tabla local: impresoras_calibracion (IndexedDB)</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>impresora</th>
+          <th>campo</th>
+          <th>x_mm</th>
+          <th>y_mm</th>
+          <th>w_mm</th>
+          <th>h_mm</th>
+          <th>actualizado_en</th>
+        </tr>
+      </thead>
+      <tbody id="calTableBody"></tbody>
+    </table>
+  </div>
+
+  <script>
+    const DB_NAME = "SalYaterCalibracionDB";
+    const STORE_NAME = "impresoras_calibracion";
+    const DEFAULT_PRINTER = "HP Color LaserJet CP1215";
+    const FIELDS = [
+      "cliente_nombre", "cliente_direccion", "cliente_telefono", "cliente_rif",
+      "idpedido", "fecha", "empleado_nombre", "factura", "tasacambio",
+      "itemsBody", "col_cant", "col_desc", "col_prec", "col_tot",
+      "observaciones", "totals", "alicuota", "subtotal_doc", "iva_doc", "total_doc"
+    ];
+
+    let db;
+    let currentPrinter = DEFAULT_PRINTER;
+
+    const printerSelect = document.getElementById("printerSelect");
+    const newPrinterName = document.getElementById("newPrinterName");
+    const fieldSelect = document.getElementById("fieldSelect");
+    const fieldX = document.getElementById("fieldX");
+    const fieldY = document.getElementById("fieldY");
+    const fieldW = document.getElementById("fieldW");
+    const fieldH = document.getElementById("fieldH");
+    const dbStatus = document.getElementById("dbStatus");
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, 2);
+        req.onupgradeneeded = (e) => {
+          const database = e.target.result;
+          if (!database.objectStoreNames.contains(STORE_NAME)) {
+            const store = database.createObjectStore(STORE_NAME, { keyPath: ["impresora", "campo"] });
+            store.createIndex("by_impresora", "impresora", { unique: false });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function getAllRows() {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, "readonly");
+        const req = tx.objectStore(STORE_NAME).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function putRow(row) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        const req = tx.objectStore(STORE_NAME).put(row);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function deleteRow(impresora, campo) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        const req = tx.objectStore(STORE_NAME).delete([impresora, campo]);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function getTargets(campo) {
+      if (campo === "totals") {
+        return ["subtotal_doc", "iva_doc", "total_doc"]
+          .map((id) => document.getElementById(id))
+          .filter(Boolean);
+      }
+      const el = document.getElementById(campo);
+      return el ? [el] : [];
+    }
+
+    function applyOffsetToDOM(campo, x_mm = 0, y_mm = 0, w_mm = 0, h_mm = 0) {
+      getTargets(campo).forEach((el) => {
+        el.style.setProperty("--dx", `${Number(x_mm) || 0}mm`);
+        el.style.setProperty("--dy", `${Number(y_mm) || 0}mm`);
+        if (Number(w_mm) > 0) el.style.setProperty("--w", `${Number(w_mm)}mm`);
+        else el.style.removeProperty("--w");
+        if (Number(h_mm) > 0) el.style.setProperty("--h", `${Number(h_mm)}mm`);
+        else el.style.removeProperty("--h");
+      });
+    }
+
+    async function refreshUI() {
+      const rows = await getAllRows();
+      const printers = new Set([DEFAULT_PRINTER, currentPrinter]);
+      rows.forEach((r) => printers.add(r.impresora));
+
+      printerSelect.innerHTML = "";
+      [...printers].sort().forEach((p) => {
+        const opt = document.createElement("option");
+        opt.value = p;
+        opt.textContent = p;
+        if (p === currentPrinter) opt.selected = true;
+        printerSelect.appendChild(opt);
+      });
+
+      FIELDS.forEach((f) => applyOffsetToDOM(f, 0, 0, 0, 0));
+
+      const printerRows = rows.filter((r) => r.impresora === currentPrinter);
+      const map = new Map(printerRows.map((r) => [r.campo, r]));
+      printerRows.forEach((r) => applyOffsetToDOM(r.campo, r.x_mm, r.y_mm, r.w_mm, r.h_mm));
+
+      const active = map.get(fieldSelect.value) || { x_mm: 0, y_mm: 0, w_mm: 0, h_mm: 0 };
+      fieldX.value = active.x_mm ?? 0;
+      fieldY.value = active.y_mm ?? 0;
+      fieldW.value = active.w_mm ?? 0;
+      fieldH.value = active.h_mm ?? 0;
+
+      const tbody = document.getElementById("calTableBody");
+      tbody.innerHTML = "";
+      rows
+        .sort((a, b) => a.impresora.localeCompare(b.impresora) || a.campo.localeCompare(b.campo))
+        .forEach((r) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${r.impresora}</td>
+            <td>${r.campo}</td>
+            <td>${Number(r.x_mm || 0).toFixed(2)}</td>
+            <td>${Number(r.y_mm || 0).toFixed(2)}</td>
+            <td>${Number(r.w_mm || 0).toFixed(1)}</td>
+            <td>${Number(r.h_mm || 0).toFixed(1)}</td>
+            <td>${r.actualizado_en || ""}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+
+      dbStatus.textContent = `IndexedDB: ${rows.length} filas`;
+    }
+
+    async function saveCurrentField() {
+      const row = {
+        impresora: currentPrinter,
+        campo: fieldSelect.value,
+        x_mm: parseFloat(fieldX.value) || 0,
+        y_mm: parseFloat(fieldY.value) || 0,
+        w_mm: Math.max(0, parseFloat(fieldW.value) || 0),
+        h_mm: Math.max(0, parseFloat(fieldH.value) || 0),
+        actualizado_en: new Date().toISOString()
+      };
+      await putRow(row);
+      applyOffsetToDOM(row.campo, row.x_mm, row.y_mm, row.w_mm, row.h_mm);
+      await refreshUI();
+    }
+
+    (async () => {
+      db = await openDB();
+
+      printerSelect.addEventListener("change", async (e) => {
+        currentPrinter = e.target.value;
+        await refreshUI();
+      });
+
+      document.getElementById("addPrinterBtn").addEventListener("click", async () => {
+        const name = newPrinterName.value.trim();
+        if (!name) return;
+        currentPrinter = name;
+        newPrinterName.value = "";
+        await saveCurrentField();
+      });
+
+      fieldSelect.addEventListener("change", refreshUI);
+      [fieldX, fieldY, fieldW, fieldH].forEach((inp) => inp.addEventListener("input", saveCurrentField));
+
+      document.getElementById("resetFieldBtn").addEventListener("click", async () => {
+        await deleteRow(currentPrinter, fieldSelect.value);
+        await refreshUI();
+      });
+
+      document.getElementById("resetPrinterBtn").addEventListener("click", async () => {
+        for (const f of FIELDS) await deleteRow(currentPrinter, f);
+        currentPrinter = DEFAULT_PRINTER;
+        await refreshUI();
+      });
+
+      const sheet = document.getElementById("sheet");
+      document.getElementById("toggleCalco").addEventListener("change", (e) => {
+        sheet.classList.toggle("show-calco", e.target.checked);
+      });
+
+      document.getElementById("calcoFile").addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        document.getElementById("calcoImg").src = URL.createObjectURL(file);
+        sheet.classList.add("show-calco");
+        document.getElementById("toggleCalco").checked = true;
+      });
+
+      const syncCalco = () => {
+        const scale = (parseFloat(document.getElementById("calcoScale").value) || 100) / 100;
+        const x = parseFloat(document.getElementById("calcoX").value) || 0;
+        const y = parseFloat(document.getElementById("calcoY").value) || 0;
+        const fit = document.getElementById("calcoFit").value || "contain";
+
+        sheet.style.setProperty("--calco-scale", String(scale));
+        sheet.style.setProperty("--calco-x", `${x}mm`);
+        sheet.style.setProperty("--calco-y", `${y}mm`);
+        sheet.style.setProperty("--calco-fit", fit);
+      };
+
+      ["calcoScale", "calcoX", "calcoY", "calcoFit"].forEach((id) => {
+        document.getElementById(id).addEventListener("input", syncCalco);
+        document.getElementById(id).addEventListener("change", syncCalco);
+      });
+
+      document.getElementById("exportJsonBtn").addEventListener("click", async () => {
+        const rows = await getAllRows();
+        const blob = new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "calibracion_pie.json";
+        a.click();
+      });
+
+      const importFile = document.getElementById("importJsonFile");
+      document.getElementById("importJsonBtn").addEventListener("click", () => importFile.click());
+      importFile.addEventListener("change", async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const rows = JSON.parse(await file.text());
+        if (!Array.isArray(rows)) return;
+        for (const r of rows) {
+          if (r.impresora && r.campo) {
+            await putRow({
+              impresora: String(r.impresora),
+              campo: String(r.campo),
+              x_mm: Number(r.x_mm) || 0,
+              y_mm: Number(r.y_mm) || 0,
+              w_mm: Math.max(0, Number(r.w_mm) || 0),
+              h_mm: Math.max(0, Number(r.h_mm) || 0),
+              actualizado_en: r.actualizado_en || new Date().toISOString()
+            });
+          }
+        }
+        await refreshUI();
+      });
+
+      await refreshUI();
+    })();
+  </script>
+</body>
+<!--V0.0.106. Bloques 1, 2 y 3 con coordenadas absolutas. Pruebas de impresion totalmente funcionales. Se considera listo. Developed by SalYater (2024)-->
+<!-- Pendiente organizar menu de opciones y botones de export/import JSON, calco, etc. -->
+</html>
