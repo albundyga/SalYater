@@ -113,7 +113,7 @@
       <table>
         <thead>
           <tr>
-            <th style="width:38%;">Producto (existente)</th>
+            <th style="width:38%;">Producto</th>
             <th style="width:10%;">Cantidad</th>
             <th style="width:14%;">Precio venta (divisas)</th>
             <th style="width:11%;">Descuento</th>
@@ -158,6 +158,11 @@
     const $ = (id) => document.getElementById(id);
     const normCode = (v) => String(v ?? "").trim().toUpperCase();
     const fmt = (n) => Number(n || 0).toLocaleString("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const escapeHtml = (v) => String(v ?? "")
+      .replace(/&/g, "&")
+      .replace(/</g, "<")
+      .replace(/>/g, ">")
+      .replace(/"/g, "");
 
     let clientesMap = new Map();
     let productosList = [];
@@ -212,19 +217,20 @@
       $("sumTotal").textContent = fmt(sub + iva);
     }
 
-    function addItemRow(item = {}) {
+    function addItemRow(item = {}, fallbackNames = new Map()) {
       const tr = document.createElement("tr");
       const targetCode = normCode(item.codigo);
       const existsInCatalog = targetCode && productosMap.has(targetCode);
+      const fallbackLabel = fallbackNames.get(targetCode) || item.nombreproducto || targetCode;
 
       const extraOpt = targetCode && !existsInCatalog
-        ? `<option value="${item.codigo}" selected>${item.codigo} (no en catálogo)</option>`
+        ? `<option value="${escapeHtml(item.codigo)}" selected>${escapeHtml(fallbackLabel)}</option>`
         : "";
 
       const options = extraOpt + productosList.map((p) => {
         const pCode = normCode(p.codigo);
         const sel = existsInCatalog && pCode === targetCode ? "selected" : "";
-        return `<option value="${p.codigo}" ${sel}>${p.codigo} — ${p.nombreproducto}</option>`;
+        return `<option value="${escapeHtml(p.codigo)}" ${sel}>${escapeHtml(p.nombreproducto)}</option>`;
       }).join("");
 
       const initialCode = existsInCatalog ? targetCode : normCode(productosList[0]?.codigo);
@@ -248,7 +254,9 @@
 
       selProd.addEventListener("change", () => {
         const p = productosMap.get(normCode(selProd.value));
-        inpPrecio.value = Number(p?.preciounidad || 0).toFixed(2);
+        if (p) {
+          inpPrecio.value = Number(p.preciounidad || 0).toFixed(2);
+        }
         recalc();
       });
 
@@ -277,11 +285,11 @@
       productosMap = new Map(productosList.map((p) => [normCode(p.codigo), p]));
 
       $("idcliente").innerHTML = clientes.map((c) =>
-        `<option value="${c.idcliente}">${c.nombrecompania} (${c.idcliente})</option>`
+        `<option value="${escapeHtml(c.idcliente)}">${escapeHtml(c.nombrecompania)} (${escapeHtml(c.idcliente)})</option>`
       ).join("");
 
       $("idempleado").innerHTML = empleados.map((e) =>
-        `<option value="${e.idempleado}">${e.nombre}</option>`
+        `<option value="${escapeHtml(e.idempleado)}">${escapeHtml(e.nombre)}</option>`
       ).join("");
 
       syncClienteInfo();
@@ -290,7 +298,7 @@
     async function loadPedidoList(selectId = null) {
       const rows = await sb("pedidos?select=idpedido,factura&order=idpedido.desc&limit=300");
       $("pedidoSelect").innerHTML = rows.map((r) =>
-        `<option value="${r.idpedido}">#${r.idpedido}${r.factura ? ` (Fac ${r.factura})` : ""}</option>`
+        `<option value="${escapeHtml(r.idpedido)}">#${escapeHtml(r.idpedido)}${r.factura ? ` (Fac ${escapeHtml(r.factura)})` : ""}</option>`
       ).join("");
       if (selectId) $("pedidoSelect").value = String(selectId);
     }
@@ -313,12 +321,17 @@
 
     async function loadPedido(idpedido) {
       if (!idpedido) return;
-      const [pedidos, detalles] = await Promise.all([
+      const [pedidos, detalles, vistaRows] = await Promise.all([
         sb(`pedidos?idpedido=eq.${encodeURIComponent(idpedido)}`),
-        sb(`detalles_pedidos?idpedido=eq.${encodeURIComponent(idpedido)}&order=codigo.asc`)
+        sb(`detalles_pedidos?idpedido=eq.${encodeURIComponent(idpedido)}&order=codigo.asc`),
+        sb(`vista_pedido_impresion?idpedido=eq.${encodeURIComponent(idpedido)}&select=codigo,nombreproducto`).catch(() => [])
       ]);
       const p = pedidos?.[0];
       if (!p) return;
+
+      const fallbackNames = new Map(
+        (vistaRows || []).map((v) => [normCode(v.codigo), v.nombreproducto])
+      );
 
       mode = "edit";
       setHeaderLock(true);
@@ -334,7 +347,7 @@
       syncClienteInfo();
 
       $("itemsBody").innerHTML = "";
-      (detalles || []).forEach((d) => addItemRow(d));
+      (detalles || []).forEach((d) => addItemRow(d, fallbackNames));
       if (!detalles?.length) addItemRow({});
       setStatus(`Editando pedido #${p.idpedido}`);
     }
@@ -422,3 +435,4 @@
   </script>
 </body>
 </html>
+```[cite: 11, 13]
