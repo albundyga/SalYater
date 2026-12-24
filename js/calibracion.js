@@ -1,7 +1,9 @@
 export function applyCalibrationToDOM(rows) {
+  if (!Array.isArray(rows) || !rows.length) return;
+
   const sheet = document.getElementById("sheet");
   const first = rows[0];
-  if (first) {
+  if (sheet && first) {
     if (first.sheet_width_mm) sheet.style.width = `${Number(first.sheet_width_mm)}mm`;
     if (first.sheet_height_mm) sheet.style.height = `${Number(first.sheet_height_mm)}mm`;
     if (first.calco_opacity != null) sheet.style.setProperty("--calco-opacity", String(first.calco_opacity));
@@ -17,13 +19,14 @@ export function applyCalibrationToDOM(rows) {
 
     const dx = Number(r.dx_mm) || 0;
     const dy = Number(r.dy_mm) || 0;
+    const isHidden = r.visible === false || r.visible === "false" || r.visible === 0;
 
     for (const el of targets) {
-      if (r.visible === false) {
+      if (isHidden) {
         el.style.display = "none";
         continue;
       }
-      el.style.display = "";
+      el.style.removeProperty("display");
 
       if (r.campo === "itemsBody") {
         const block = el.closest(".bloque-items");
