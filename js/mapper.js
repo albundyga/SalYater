@@ -1,27 +1,34 @@
-import { MAX_ITEMS } from "./config.js";
+const MAX_ITEMS = 25;
 
-export function fmtMoney(n) {
+function fmtDate(val) {
+  if (!val) return "";
+  const s = String(val).slice(0, 10);
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : s;
+}
+
+function fmtMoney(n) {
   return Number(n || 0).toLocaleString("es-VE", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
   });
 }
 
-export function fmtDate(val) {
-  if (!val) return "";
-  const d = new Date(val);
-  return Number.isNaN(d.getTime()) ? String(val) : d.toLocaleDateString("es-VE");
-}
-
 export function mapPedidoRows(rows) {
   if (!rows || !rows.length) return null;
   const h = rows[0];
 
+  const rawTasa = Number(h.tasacambio);
+  const tasa = Number.isFinite(rawTasa) && rawTasa > 0 ? rawTasa : 1;
+
   const itemsAll = rows.map((r) => {
     const cantidad = Number(r.cantidad || 0);
-    const precioventa = Number(r.precioventa || 0);
-    const descuento = Number(r.descuento || 0);
+    const precioventaDiv = Number(r.precioventa || 0);
+    const descuentoDiv = Number(r.descuento || 0);
     const fraccioniva = Number(r.fraccioniva ?? 0.16);
+
+    const precioventa = precioventaDiv * tasa;
+    const descuento = descuentoDiv * tasa;
 
     const lineSub = Math.max(0, cantidad * precioventa - descuento);
     const lineIva = lineSub * fraccioniva;
