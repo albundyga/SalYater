@@ -1,0 +1,181 @@
+import { DEFAULT_PRINTER } from "./config.js";
+import {
+  openLocalDB,
+  cacheCalibration,
+  fetchPrinters,
+  fetchCalibration,
+  patchCalibrationField,
+  upsertCalibrationRows,
+  fetchPedidoIds,
+  fetchPedidoRows
+} from "./api.js";
+import { mapPedidoRows } from "./mapper.js";
+import { applyCalibrationToDOM } from "./calibracion.js";
+import { renderBloque1, renderBloque2, renderBloque3, renderCalibrationTable } from "./render.js";
+
+let currentPrinter = DEFAULT_PRINTER;
+let calibrationRows = [];
+let pedidoIds = [];
+let currentPedidoId = null;
+
+const el = (id) => document.getElementById(id);
+
+function syncFieldInputs() {
+  const row = calibrationRows.find((r) => r.campo === el("fieldSelect").value);
+  el("fieldDx").value = row?.dx_mm ?? 0;
+  el("fieldDy").value = row?.dy_mm ?? 0;
+  el("fieldW").value = row?.ancho_mm ?? 0;
+  el("fieldPt").value = row?.font_size_pt ?? 0;
+}
+
+async function loadPrinterList() {
+  const select = el("printerSelect");
+  try {
+    const rows = await fetchPrinters();
+    const set = new Set([DEFAULT_PRINTER, currentPrinter]);
+    (rows || []).forEach((r) => r.impresora && set.add(r.impresora));
+    select.innerHTML = [...set].sort().map((p) =>
+      `<option value="${p}" ${p === currentPrinter ? "selected" : ""}>${p}</option>`
+    ).join("");
+  } catch {
+    select.innerHTML = `<option value="${DEFAULT_PRINTER}">${DEFAULT_PRINTER}</option>`;
+  }
+}
+
+async function loadCalibration(printer) {
+  try {
+    calibrationRows = (await fetchCalibration(printer)) || [];
+    cacheCalibration(calibrationRows);
+    el("dbStatus").textContent = `Supabase: ${calibrationRows.length} campos (${printer})`;
+  } catch (err) {
+    console.warn("Error cargando calibración:", err);
+    el("dbStatus").textContent = `Offline (${printer})`;
+  }
+  applyCalibrationToDOM(calibrationRows);
+  renderCalibrationTable(calibrationRows);
+  syncFieldInputs();
+}
+
+async function loadPedidoList() {
+  const rows = await fetchPedidoIds();
+  pedidoIds = [...new Set((rows || []).map((r) => r.idpedido).filter((v) => v != null))];
+  el("pedidoSelect").innerHTML = pedidoIds.map((id) => `<option value="${id}">#${id}</option>`).join("");
+  if (pedidoIds.length && currentPedidoId == null) currentPedidoId = pedidoIds[0];
+}
+
+async function loadPedido(idpedido) {
+  if (!idpedido) return;
+  const rows = await fetchPedidoRows(idpedido);
+  const model = mapPedidoRows(rows);
+  if (!model) {
+    el("dbStatus").textContent = `Pedido #${idpedido} sin filas`;
+    return;
+  }
+
+  currentPedidoId = model.idpedido;
+  el("pedidoSelect").value = String(currentPedidoId);
+  el("pedidoInput").value = String(currentPedidoId);
+
+  renderBloque1(model.header);
+  renderBloque2(model.items);
+  renderBloque3(model.footer);
+  applyCalibrationToDOM(calibrationRows);
+
+  const extra = model.overflowCount > 0 ? ` — ¡+${model.overflowCount} ítems fuera de límite!` : "";
+  el("dbStatus").textContent = `Pedido #${currentPedidoId} (${model.items.length} ítems)${extra}`;
+}
+
+async function saveActiveField() {
+  const campo = el("fieldSelect").value;
+  const existing = calibrationRows.find((r) => r.campo === campo);
+  if (!existing) return;
+
+  const payload = {
+    dx_mm: parseFloat(el("fieldDx").value) || 0,
+    dy_mm: parseFloat(el("fieldDy").value) || 0,
+    ancho_mm: (parseFloat(el("fieldW").value) || 0) > 0 ? parseFloat(el("fieldW").value) : existing.ancho_mm,
+    font_size_pt: (parseFloat(el("fieldPt").value) || 0) > 0 ? parseFloat(el("fieldPt").value) : existing.font_size_pt,
+    actualizado_en: new Date().toISOString()
+  };
+
+  await patchCalibrationField(currentPrinter, campo, payload);
+  await loadCalibration(currentPrinter);
+}
+
+function stepPedido(delta) {
+  if (!pedidoIds.length) return;
+  const idx = pedidoIds.indexOf(currentPedidoId);
+  const next = idx === -1 ? 0 : Math.min(pedidoIds.length - 1, Math.max(0, idx + delta));
+  loadPedido(pedidoIds[next]);
+}
+
+(async () => {
+  await openLocalDB();
+  await loadPrinterList();
+  await loadCalibration(currentPrinter);
+  await loadPedidoList();
+  if (currentPedidoId != null) await loadPedido(currentPedidoId);
+
+  el("pedidoSelect").addEventListener("change", (e) => loadPedido(Number(e.target.value)));
+  el("pedidoInput").addEventListener("change", (e) => loadPedido(Number(e.target.value)));
+  el("reloadPedidoBtn").addEventListener("click", () => loadPedido(Number(el("pedidoInput").value || el("pedidoSelect").value)));
+  el("prevPedidoBtn").addEventListener("click", () => stepPedido(1));
+  el("nextPedidoBtn").addEventListener("click", () => stepPedido(-1));
+
+  el("printerSelect").addEventListener("change", async (e) => {
+    currentPrinter = e.target.value;
+    await loadCalibration(currentPrinter);
+  });
+
+  el("addPrinterBtn").addEventListener("click", async () => {
+    const name = el("newPrinterName").value.trim();
+    if (!name || !calibrationRows.length) return;
+    const clones = calibrationRows.map(({ actualizado_en, ...rest }) => ({
+      ...rest,
+      impresora: name,
+      actualizado_en: new Date().toISOString()
+    }));
+    await upsertCalibrationRows(clones);
+    el("newPrinterName").value = "";
+    currentPrinter = name;
+    await loadPrinterList();
+    await loadCalibration(currentPrinter);
+  });
+
+  el("fieldSelect").addEventListener("change", syncFieldInputs);
+  ["fieldDx", "fieldDy", "fieldW", "fieldPt"].forEach((id) => {
+    el(id).addEventListener("input", () => {
+      const row = calibrationRows.find((r) => r.campo === el("fieldSelect").value);
+      if (!row) return;
+      row.dx_mm = parseFloat(el("fieldDx").value) || 0;
+      row.dy_mm = parseFloat(el("fieldDy").value) || 0;
+      if ((parseFloat(el("fieldW").value) || 0) > 0) row.ancho_mm = parseFloat(el("fieldW").value);
+      if ((parseFloat(el("fieldPt").value) || 0) > 0) row.font_size_pt = parseFloat(el("fieldPt").value);
+      applyCalibrationToDOM(calibrationRows);
+    });
+  });
+
+  el("saveSupabaseBtn").addEventListener("click", saveActiveField);
+  el("resetFieldBtn").addEventListener("click", async () => {
+    el("fieldDx").value = 0;
+    el("fieldDy").value = 0;
+    await saveActiveField();
+  });
+
+  const sheet = el("sheet");
+  el("toggleCalco").addEventListener("change", (e) => sheet.classList.toggle("show-calco", e.target.checked));
+  el("calcoFile").addEventListener("change", (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    el("calcoImg").src = URL.createObjectURL(file);
+    sheet.classList.add("show-calco");
+    el("toggleCalco").checked = true;
+  });
+
+  const syncCalco = () => {
+    sheet.style.setProperty("--calco-scale", String((parseFloat(el("calcoScale").value) || 100) / 100));
+    sheet.style.setProperty("--calco-x", `${parseFloat(el("calcoX").value) || 0}mm`);
+    sheet.style.setProperty("--calco-y", `${parseFloat(el("calcoY").value) || 0}mm`);
+  };
+  ["calcoScale", "calcoX", "calcoY"].forEach((id) => el(id).addEventListener("input", syncCalco));
+})();
