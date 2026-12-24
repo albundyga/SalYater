@@ -2,19 +2,12 @@ export function mapPedidoRows(rows) {
   if (!rows || !rows.length) return null;
   const h = rows[0];
 
-  // Si tasacambio es null, 0 o 1 -> factor 1 (moneda local)
-  // Si tasacambio es distinto de 1 -> convierte el snapshot a moneda local
-  const tasaRaw = Number(h.tasacambio);
-  const factor = Number.isFinite(tasaRaw) && tasaRaw > 0 && tasaRaw !== 1 ? tasaRaw : 1;
-
   const itemsAll = rows.map((r) => {
     const cantidad = Number(r.cantidad || 0);
-    const precioBase = Number(r.precioventa || 0);
-    const descuentoBase = Number(r.descuento || 0);
+    const precioventa = Number(r.precioventa || 0);
+    const descuento = Number(r.descuento || 0);
     const fraccioniva = Number(r.fraccioniva ?? 0.16);
 
-    const precioventa = precioBase * factor;
-    const descuento = descuentoBase * factor;
     const lineSub = Math.max(0, cantidad * precioventa - descuento);
     const lineIva = lineSub * fraccioniva;
 
