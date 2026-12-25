@@ -191,11 +191,11 @@
 
         <div class="col-4">
           <label for="condiciones">Forma de Pago / Condiciones</label>
-          <input id="condiciones" type="text" placeholder="Ej. Adelantado 100% Orden de Compra" />
+          <select id="condiciones"></select>
         </div>
         <div class="col-4">
           <label for="tiempoentrega">Tiempo de Entrega</label>
-          <input id="tiempoentrega" type="text" placeholder="Ej. 8 dias" />
+          <select id="tiempoentrega"></select>
         </div>
         <div class="col-4">
           <label for="observaciones">Observaciones</label>
@@ -249,6 +249,8 @@ const CACHE_TTL_MS = 1000 * 60 * 60 * 12; // 12 horas
 let clientes = [];
 let empleados = [];
 let productos = [];
+let condicionesPago = [];
+let tiemposEntrega = [];
 let cotList = [];
 let currentId = null;
 
@@ -258,8 +260,8 @@ const esc = (v) => String(v ?? "")
   .replace(/&/g, "&amp;")
   .replace(/</g, "&lt;")
   .replace(/>/g, "&gt;")
-  .replace(/"/g, "&quot;");
-
+  .replace(/"/g, "&quot;")
+  .replace(/'/g, "&#39;");
 function fmtMoney(n) {
   return Number(n || 0).toLocaleString("es-VE", {
     minimumFractionDigits: 2,
@@ -424,6 +426,23 @@ async function syncCatalogoBidireccional(forcePull = false) {
 
 /* ---------------- UI de cabecera y detalle ---------------- */
 
+function fillSelectOptions(selectId, list, currentValue = "", placeholder = "-- Seleccionar --") {
+  const sel = $(selectId);
+  const values = list.map(x => x.idkey);
+  const opts = [`<option value="">${esc(placeholder)}</option>`];
+
+  for (const v of values) {
+    const isSel = v === currentValue ? "selected" : "";
+    opts.push(`<option value="${esc(v)}" ${isSel}>${esc(v)}</option>`);
+  }
+
+  if (currentValue && !values.includes(currentValue)) {
+    opts.push(`<option value="${esc(currentValue)}" selected>${esc(currentValue)} (histórico)</option>`);
+  }
+
+  sel.innerHTML = opts.join("");
+}
+
 function fillClienteReadonly() {
   const id = $("idcliente").value;
   const c = clientes.find(x => x.idcliente === id);
@@ -440,7 +459,7 @@ function buildProductOptions(selectedCode = "") {
     const sel = p.codigo === selectedCode ? "selected" : "";
     if (sel) found = true;
     opts.push(`<option value="${esc(p.codigo)}" ${sel}>${esc(p.nombreproducto || p.codigo)}</option>`);
-}
+  }
   if (selectedCode && !found) {
     opts.push(`<option value="${esc(selectedCode)}" selected>${esc(selectedCode)} (sin catálogo)</option>`);
   }
@@ -541,16 +560,20 @@ function renderCotSelect() {
 }
 
 async function loadCatalogs() {
-  const [cls, emps, prods, cots] = await Promise.all([
+  const [cls, emps, prods, cots, conds, tEntregas] = await Promise.all([
     sb("clientes?select=idcliente,nombrecompania,rif,telefono,direccion,ciudad&order=nombrecompania.asc"),
     sb("empleados?select=idempleado,nombre,apellidos&order=nombre.asc"),
     syncCatalogoBidireccional(false),
-    sb("cotizaciones?select=idcotizacion,idcliente,fecha&order=idcotizacion.desc&limit=500")
+    sb("cotizaciones?select=idcotizacion,idcliente,fecha&order=idcotizacion.desc&limit=500"),
+    sb("condiciones_pago?select=idkey&order=idkey.asc"),
+    sb("tiempos_entrega?select=idkey&order=idkey.asc")
   ]);
   clientes = cls || [];
   empleados = emps || [];
   productos = prods || [];
   cotList = cots || [];
+  condicionesPago = conds || [];
+  tiemposEntrega = tEntregas || [];
 
   $("idcliente").innerHTML = ['<option value="">-- Seleccionar cliente --</option>']
     .concat(clientes.map(c => `<option value="${esc(c.idcliente)}">${esc(c.nombrecompania)} (${esc(c.idcliente)})</option>`))
@@ -559,6 +582,9 @@ async function loadCatalogs() {
   $("idempleado").innerHTML = ['<option value="">-- Seleccionar --</option>']
     .concat(empleados.map(e => `<option value="${e.idempleado}">${esc([e.nombre, e.apellidos].filter(Boolean).join(" "))}</option>`))
     .join("");
+
+  fillSelectOptions("condiciones", condicionesPago, "", "-- Seleccionar --");
+  fillSelectOptions("tiempoentrega", tiemposEntrega, "", "-- Seleccionar --");
 
   renderCotSelect();
   updateSyncBadge();
@@ -578,8 +604,8 @@ async function loadCotizacion(id) {
   $("fecha").value = toDisplayDate(c.fecha);
   $("idcliente").value = c.idcliente ?? "";
   $("idempleado").value = c.idempleado ?? "";
-  $("condiciones").value = c.condiciones ?? "";
-  $("tiempoentrega").value = c.tiempoentrega ?? "";
+  fillSelectOptions("condiciones", condicionesPago, c.condiciones ?? "", "-- Seleccionar --");
+  fillSelectOptions("tiempoentrega", tiemposEntrega, c.tiempoentrega ?? "", "-- Seleccionar --");
   $("observaciones").value = c.observaciones ?? "";
   fillClienteReadonly();
 
@@ -601,8 +627,8 @@ async function startNueva() {
   $("fecha").value = `${String(hoy.getDate()).padStart(2, "0")}/${String(hoy.getMonth() + 1).padStart(2, "0")}/${hoy.getFullYear()}`;
   $("idcliente").value = "";
   $("idempleado").value = "";
-  $("condiciones").value = "Adelantado 100% Orden de Compra";
-  $("tiempoentrega").value = "8 dias";
+  fillSelectOptions("condiciones", condicionesPago, "Adelantado 100% Orden de Compra", "-- Seleccionar --");
+  fillSelectOptions("tiempoentrega", tiemposEntrega, "8 dias", "-- Seleccionar --");
   $("observaciones").value = "";
   fillClienteReadonly();
   $("tbodyItems").innerHTML = "";
