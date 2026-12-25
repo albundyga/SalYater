@@ -128,6 +128,7 @@
     .status.ok { display: block; background: #ecfdf3; color: var(--ok); border: 1px solid #abefc6; }
     .status.err { display: block; background: #fef3f2; color: var(--danger); border: 1px solid #fecdca; }
     .hint { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .row-actions { display: flex; gap: 4px; justify-content: flex-end; }
   </style>
 </head>
 <body>
@@ -139,7 +140,9 @@
         <select id="selCotizacion" style="min-width:190px"></select>
         <button id="btnNext" title="Siguiente">▶</button>
         <button id="btnNueva" class="btn-primary">+ Nueva</button>
-        <button id="btnPdf">Imprimir / PDF</button>
+        <button id="btnSyncCatalog" type="button" title="Sincronizar cambios locales y actualizar catálogo">↻ Catálogo</button>
+        <span id="syncBadge" class="hint" style="margin:0"></span>
+        <button id="btnPdf" type="button">Imprimir / PDF</button>
       </div>
     </div>
 
@@ -204,20 +207,20 @@
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
         <strong>Detalle de Productos / Servicios</strong>
-        <button id="btnAddRow" class="btn-sm">+ Agregar línea</button>
+        <button id="btnAddRow" type="button" class="btn-sm">+ Agregar línea</button>
       </div>
       <div style="overflow-x:auto">
         <table>
           <thead>
             <tr>
-              <th style="width:26%">Producto (código)</th>
-              <th style="width:16%">Marca</th>
+              <th style="width:27%">Producto (código)</th>
+              <th style="width:15%">Marca</th>
               <th class="num" style="width:9%">Cant.</th>
-              <th class="num" style="width:10%">Dcto %</th>
+              <th class="num" style="width:9%">Dcto %</th>
               <th class="num" style="width:13%">Precio U.</th>
-              <th class="num" style="width:10%">IVA</th>
-              <th class="num" style="width:12%">Monto</th>
-              <th style="width:4%"></th>
+              <th class="num" style="width:9%">IVA</th>
+              <th class="num" style="width:11%">Monto</th>
+              <th style="width:7%"></th>
             </tr>
           </thead>
           <tbody id="tbodyItems"></tbody>
@@ -231,13 +234,17 @@
       </div>
 
       <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px">
-        <button id="btnGuardar" class="btn-primary">Guardar cotización</button>
+        <button id="btnGuardar" type="button" class="btn-primary">Guardar cotización</button>
       </div>
     </div>
   </div>
 
 <script type="module">
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./js/config.js";
+
+const CACHE_KEY = "salyater_productos_cache_v1";
+const DIRTY_KEY = "salyater_productos_dirty_v1";
+const CACHE_TTL_MS = 1000 * 60 * 60 * 12; // 12 horas
 
 let clientes = [];
 let empleados = [];
@@ -313,6 +320,110 @@ async function sb(path, options = {}) {
   return JSON.parse(text);
 }
 
+/* ---------------- Caché local + sincronización bidireccional ---------------- */
+
+function getDirtyMap() {
+  try {
+    return JSON.parse(localStorage.getItem(DIRTY_KEY) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+function setDirtyMap(map) {
+  try {
+    localStorage.setItem(DIRTY_KEY, JSON.stringify(map));
+  } catch {}
+  updateSyncBadge();
+}
+
+function updateSyncBadge() {
+  const pending = Object.keys(getDirtyMap()).length;
+  const el = $("syncBadge");
+  if (!el) return;
+  el.textContent = pending ? `${pending} cambio(s) pendiente(s)` : "Catálogo al día";
+}
+
+function loadCache() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+    if (!raw || !Array.isArray(raw.data)) return null;
+    return raw;
+  } catch {
+    return null;
+  }
+}
+
+function saveCache(data) {
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), data }));
+  } catch {}
+}
+
+function markProductoDirty(prod) {
+  if (!prod?.codigo) return;
+  const map = getDirtyMap();
+  map[prod.codigo] = {
+    codigo: prod.codigo,
+    nombreproducto: prod.nombreproducto ?? null,
+    marca: prod.marca ?? null,
+    preciounidad: prod.preciounidad ?? null
+  };
+  setDirtyMap(map);
+
+  const idx = productos.findIndex(p => p.codigo === prod.codigo);
+  if (idx >= 0) productos[idx] = { ...productos[idx], ...map[prod.codigo] };
+  else productos.push(map[prod.codigo]);
+  saveCache(productos);
+}
+
+async function fetchAllProductos() {
+  const all = [];
+  const pageSize = 1000;
+  let offset = 0;
+  while (true) {
+    const batch = await sb(
+      `productos?select=codigo,nombreproducto,marca,preciounidad&order=codigo.asc&limit=${pageSize}&offset=${offset}`
+    );
+    if (!batch || !batch.length) break;
+    all.push(...batch);
+    if (batch.length < pageSize) break;
+    offset += pageSize;
+  }
+  return all;
+}
+
+async function syncCatalogoBidireccional(forcePull = false) {
+  const dirtyMap = getDirtyMap();
+  const dirtyList = Object.values(dirtyMap);
+
+  // 1. Subida (Local -> Supabase): UPSERT de productos editados en caché
+  if (dirtyList.length) {
+    await sb("productos?on_conflict=codigo", {
+      method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify(dirtyList)
+    });
+    setDirtyMap({});
+  }
+
+  // 2. Bajada (Supabase -> Local): refrescar si se forzó, hubo cambios o expiró TTL
+  const cached = loadCache();
+  const expired = !cached || (Date.now() - (cached.ts || 0)) > CACHE_TTL_MS;
+
+  if (forcePull || dirtyList.length || expired || !cached?.data?.length) {
+    productos = await fetchAllProductos();
+    saveCache(productos);
+  } else {
+    productos = cached.data;
+  }
+
+  updateSyncBadge();
+  return productos;
+}
+
+/* ---------------- UI de cabecera y detalle ---------------- */
+
 function fillClienteReadonly() {
   const id = $("idcliente").value;
   const c = clientes.find(x => x.idcliente === id);
@@ -324,9 +435,14 @@ function fillClienteReadonly() {
 
 function buildProductOptions(selectedCode = "") {
   const opts = ['<option value="">-- Seleccionar --</option>'];
+  let found = false;
   for (const p of productos) {
     const sel = p.codigo === selectedCode ? "selected" : "";
+    if (sel) found = true;
     opts.push(`<option value="${esc(p.codigo)}" ${sel}>${esc(p.codigo)} — ${esc(p.nombreproducto || "")}</option>`);
+  }
+  if (selectedCode && !found) {
+    opts.push(`<option value="${esc(selectedCode)}" selected>${esc(selectedCode)} (sin catálogo)</option>`);
   }
   return opts.join("");
 }
@@ -348,7 +464,12 @@ function addRow(item = {}) {
     <td><input class="it-precio num" type="number" step="0.01" min="0" value="${precio}" /></td>
     <td><input class="it-iva num" type="number" step="0.01" min="0" max="1" value="${iva}" /></td>
     <td class="it-monto num">0,00</td>
-    <td><button type="button" class="btn-sm btn-danger it-del" title="Quitar">✕</button></td>
+    <td>
+      <div class="row-actions">
+        <button type="button" class="btn-sm it-edit-cache" title="Actualizar producto en caché (pendiente de sync)">✎</button>
+        <button type="button" class="btn-sm btn-danger it-del" title="Quitar">✕</button>
+      </div>
+    </td>
   `;
 
   tr.querySelector(".it-codigo").addEventListener("change", (e) => {
@@ -359,6 +480,31 @@ function addRow(item = {}) {
     }
     recalc();
   });
+
+  tr.querySelector(".it-edit-cache").addEventListener("click", () => {
+    const codigo = tr.querySelector(".it-codigo").value;
+    if (!codigo) return showStatus("Selecciona un producto primero.", "err");
+    const actual = productos.find(p => p.codigo === codigo) || { codigo };
+    const nuevoNombre = prompt("Nombre del producto:", actual.nombreproducto ?? "");
+    if (nuevoNombre === null) return;
+    const nuevaMarca = prompt("Marca:", actual.marca ?? tr.querySelector(".it-marca").textContent ?? "");
+    if (nuevaMarca === null) return;
+    const nuevoPrecio = Number(tr.querySelector(".it-precio").value || 0);
+
+    markProductoDirty({
+      codigo,
+      nombreproducto: nuevoNombre.trim(),
+      marca: nuevaMarca.trim(),
+      preciounidad: nuevoPrecio
+    });
+    tr.querySelector(".it-marca").textContent = nuevaMarca.trim();
+    document.querySelectorAll(".it-codigo").forEach(sel => {
+      const cur = sel.value;
+      sel.innerHTML = buildProductOptions(cur);
+    });
+    showStatus(`Producto ${codigo} actualizado en caché. Pulsa "↻ Catálogo" para subir a Supabase.`, "ok");
+  });
+
   tr.querySelectorAll("input").forEach(inp => inp.addEventListener("input", recalc));
   tr.querySelector(".it-del").addEventListener("click", () => {
     tr.remove();
@@ -398,7 +544,7 @@ async function loadCatalogs() {
   const [cls, emps, prods, cots] = await Promise.all([
     sb("clientes?select=idcliente,nombrecompania,rif,telefono,direccion,ciudad&order=nombrecompania.asc"),
     sb("empleados?select=idempleado,nombre,apellidos&order=nombre.asc"),
-    sb("productos?select=codigo,nombreproducto,marca,preciounidad&order=codigo.asc"),
+    syncCatalogoBidireccional(false),
     sb("cotizaciones?select=idcotizacion,idcliente,fecha&order=idcotizacion.desc&limit=500")
   ]);
   clientes = cls || [];
@@ -415,6 +561,7 @@ async function loadCatalogs() {
     .join("");
 
   renderCotSelect();
+  updateSyncBadge();
 }
 
 async function loadCotizacion(id) {
@@ -541,6 +688,17 @@ $("btnAddRow").addEventListener("click", () => addRow());
 $("btnNueva").addEventListener("click", startNueva);
 $("btnGuardar").addEventListener("click", guardar);
 $("selCotizacion").addEventListener("change", (e) => loadCotizacion(e.target.value));
+
+$("btnSyncCatalog").addEventListener("click", async () => {
+  try {
+    showStatus("Sincronizando catálogo (bidireccional)...", "ok");
+    await syncCatalogoBidireccional(true);
+    if (currentId != null) await loadCotizacion(currentId);
+    showStatus(`Catálogo sincronizado (${productos.length} productos).`, "ok");
+  } catch (err) {
+    showStatus(`Error al sincronizar catálogo: ${err.message}`, "err");
+  }
+});
 
 $("btnPrev").addEventListener("click", () => {
   const idx = cotList.findIndex(c => c.idcotizacion === currentId);
