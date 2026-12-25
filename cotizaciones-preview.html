@@ -137,10 +137,11 @@
     .btn-danger { color: var(--danger); border-color: #f3c4c0; }
     .btn-sm { padding: 4px 7px; font-size: 11.5px; }
 
-    /* Detalle de productos compactado */
+    /* Detalle de productos compactado + ajuste de ancho para móvil */
     .detail-card { padding: 11px 12px; }
     .detail-table {
       width: 100%;
+      min-width: 680px;
       border-collapse: collapse;
       margin-top: 4px;
       font-size: 12px;
@@ -161,6 +162,11 @@
       padding: 4px 6px;
       font-size: 11.5px;
     }
+    .detail-table .it-codigo { min-width: 190px; }
+    .detail-table .it-cant,
+    .detail-table .it-dcto,
+    .detail-table .it-iva { min-width: 62px; }
+    .detail-table .it-precio { min-width: 88px; }
     .detail-table td.num, .detail-table th.num { text-align: right; }
     .detail-table .it-marca { font-size: 11.5px; color: var(--muted); }
     .detail-table .it-monto { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -222,7 +228,34 @@
 
     <div id="status" class="status"></div>
 
-    <!-- Sección 1: Datos propios de la oferta -->
+    <!-- Sección 1: Datos del cliente -->
+    <div class="card">
+      <div class="section-title">Datos del cliente</div>
+      <div class="grid">
+        <div class="col-5">
+          <label for="idcliente">Cliente (registrados)</label>
+          <select id="idcliente"></select>
+        </div>
+        <div class="col-3">
+          <label for="cliRif">RIF</label>
+          <input id="cliRif" type="text" readonly />
+        </div>
+        <div class="col-4">
+          <label for="cliTel">Teléfono</label>
+          <input id="cliTel" type="text" readonly />
+        </div>
+        <div class="col-8">
+          <label for="cliDir">Dirección</label>
+          <input id="cliDir" type="text" readonly />
+        </div>
+        <div class="col-4">
+          <label for="cliCiu">Ciudad</label>
+          <input id="cliCiu" type="text" readonly />
+        </div>
+      </div>
+    </div>
+
+    <!-- Sección 2: Datos propios de la oferta -->
     <div class="card">
       <div class="section-title">Datos de la oferta</div>
       <div class="grid">
@@ -255,33 +288,6 @@
         <div class="col-5">
           <label for="observaciones">Observaciones</label>
           <input id="observaciones" type="text" />
-        </div>
-      </div>
-    </div>
-
-    <!-- Sección 2: Datos del cliente -->
-    <div class="card">
-      <div class="section-title">Datos del cliente</div>
-      <div class="grid">
-        <div class="col-5">
-          <label for="idcliente">Cliente (registrados)</label>
-          <select id="idcliente"></select>
-        </div>
-        <div class="col-3">
-          <label for="cliRif">RIF</label>
-          <input id="cliRif" type="text" readonly />
-        </div>
-        <div class="col-4">
-          <label for="cliTel">Teléfono</label>
-          <input id="cliTel" type="text" readonly />
-        </div>
-        <div class="col-8">
-          <label for="cliDir">Dirección</label>
-          <input id="cliDir" type="text" readonly />
-        </div>
-        <div class="col-4">
-          <label for="cliCiu">Ciudad</label>
-          <input id="cliCiu" type="text" readonly />
         </div>
       </div>
     </div>
