@@ -380,6 +380,7 @@ let condicionesPago = [];
 let tiemposEntrega = [];
 let cotList = [];
 let currentId = null;
+let pickerSeq = 0;
 
 const $ = (id) => document.getElementById(id);
 
@@ -582,18 +583,20 @@ function positionMenu(input, menu) {
 }
 
 function mountProductPicker(tr, initialCode = "") {
+  const pickerId = String(++pickerSeq);
   const host = tr.querySelector(".prod-picker");
   host.innerHTML = `
-    <input type="text" class="prod-search" placeholder="Escribir código o nombre..." autocomplete="off" />
+    <input type="text" class="prod-search" data-picker-id="${esc(pickerId)}" placeholder="Escribir código o nombre..." autocomplete="off" />
     <input type="hidden" class="it-codigo" value="${esc(initialCode)}" />
   `;
   const input = host.querySelector(".prod-search");
   const hidden = host.querySelector(".it-codigo");
   const menu = document.createElement("div");
   menu.className = "prod-menu";
+  menu.dataset.ownerCode = pickerId;
   document.body.appendChild(menu);
 
-  let isPicking = false;
+  let closingTimer = null;
   let userTyped = false;
 
   const norm = (s) => String(s || "")
@@ -689,49 +692,55 @@ function mountProductPicker(tr, initialCode = "") {
     recalc();
   };
 
-  menu.addEventListener("pointerdown", (e) => {
+  const openMenu = (mode = "fromSelected") => {
+    clearTimeout(closingTimer);
+    renderList(input.value, mode);
+  };
+
+  input.addEventListener("focus", () => {
+    userTyped = false;
+    openMenu("fromSelected");
+  });
+
+  input.addEventListener("click", () => {
+    if (!menu.classList.contains("open")) {
+      openMenu(userTyped ? "filter" : "fromSelected");
+    }
+  });
+
+  input.addEventListener("input", () => {
+    userTyped = true;
+    openMenu("filter");
+  });
+
+  input.addEventListener("blur", () => {
+    closingTimer = setTimeout(() => {
+      menu.classList.remove("open");
+      if (!userTyped) syncLabelFromCode(hidden.value);
+    }, 220);
+  });
+
+  menu.addEventListener("mousedown", (e) => {
     const opt = e.target.closest(".prod-opt[data-code]");
     if (!opt) return;
-    isPicking = true;
     e.preventDefault();
+    clearTimeout(closingTimer);
     selectCode(opt.dataset.code);
-    setTimeout(() => { isPicking = false; }, 0);
   });
 
   menu.addEventListener("click", (e) => {
     const opt = e.target.closest(".prod-opt[data-code]");
     if (!opt) return;
+    clearTimeout(closingTimer);
     selectCode(opt.dataset.code);
-  });
-
-  input.addEventListener("focus", () => {
-    userTyped = false;
-    renderList(input.value, "fromSelected");
-  });
-
-  input.addEventListener("input", () => {
-    userTyped = true;
-    renderList(input.value, "filter");
-  });
-
-  input.addEventListener("blur", () => {
-    setTimeout(() => {
-      if (isPicking) return;
-      menu.classList.remove("open");
-      if (!userTyped) syncLabelFromCode(hidden.value);
-    }, 180);
-  });
-
-  document.addEventListener("pointerdown", (e) => {
-    if (!menu.classList.contains("open")) return;
-    if (e.target === input || menu.contains(e.target)) return;
-    menu.classList.remove("open");
-    syncLabelFromCode(hidden.value);
   });
 
   tr._picker = {
     refresh: () => syncLabelFromCode(hidden.value),
-    destroy: () => menu.remove()
+    destroy: () => {
+      clearTimeout(closingTimer);
+      menu.remove();
+    }
   };
 
   syncLabelFromCode(initialCode);
@@ -987,8 +996,12 @@ $("btnPdf").addEventListener("click", () => {
 });
 
 window.addEventListener("scroll", () => {
-  document.querySelectorAll(".prod-menu.open").forEach(m => m.classList.remove("open"));
-}, true);
+  document.querySelectorAll(".prod-menu.open").forEach((menu) => {
+    const code = menu.dataset.ownerCode;
+    const input = code ? document.querySelector(`.prod-search[data-picker-id="${code}"]`) : null;
+    if (input) positionMenu(input, menu);
+  });
+});
 
 (async () => {
   try {
