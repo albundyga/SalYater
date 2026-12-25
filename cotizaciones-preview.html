@@ -183,9 +183,10 @@
     }
     .prod-menu {
       position: fixed;
-      z-index: 999;
-      max-height: 240px;
+      z-index: 9999;
+      max-height: 260px;
       overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
       background: var(--card);
       border: 1px solid var(--primary);
       border-radius: 6px;
@@ -574,7 +575,7 @@ function positionMenu(input, menu) {
   const menuW = Math.max(r.width, 320);
   const left = Math.min(r.left, window.innerWidth - menuW - 8);
   const spaceBelow = window.innerHeight - r.bottom;
-  const top = spaceBelow < 250 && r.top > 250 ? Math.max(8, r.top - 244) : r.bottom + 2;
+  const top = spaceBelow < 264 && r.top > 264 ? Math.max(8, r.top - 264) : r.bottom + 2;
   menu.style.left = `${Math.max(8, left)}px`;
   menu.style.top = `${top}px`;
   menu.style.width = `${menuW}px`;
@@ -592,7 +593,13 @@ function mountProductPicker(tr, initialCode = "") {
   menu.className = "prod-menu";
   document.body.appendChild(menu);
 
-  const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  let isPicking = false;
+  let userTyped = false;
+
+  const norm = (s) => String(s || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
 
   const syncLabelFromCode = (code) => {
     if (!code) { input.value = ""; return; }
@@ -600,37 +607,54 @@ function mountProductPicker(tr, initialCode = "") {
     input.value = p ? (p.nombreproducto || p.codigo) : `${code} (sin catálogo)`;
   };
 
-  const renderList = (query = "", showAllFromSelected = false) => {
-    const sorted = getSortedProductos();
-    const q = norm(query).trim();
-    let list = sorted;
+  const buildOptHtml = (p, isSelected, isHist = false) => {
+    const code = isHist ? p : p.codigo;
+    const label = isHist ? `${p} (histórico)` : (p.nombreproducto || p.codigo);
+    const meta = isHist ? "SIN CAT." : `${p.codigo}${p.marca ? ` · ${p.marca}` : ""}`;
+    return `
+      <div class="prod-opt ${isSelected ? "selected" : ""}" data-code="${esc(code)}">
+        <span>${esc(label)}</span>
+        <span class="prod-code">${esc(meta)}</span>
+      </div>
+    `;
+  };
 
-    if (q && !showAllFromSelected) {
-      list = sorted.filter(p =>
-        norm(p.nombreproducto).includes(q) ||
-        norm(p.codigo).includes(q) ||
-        norm(p.marca).includes(q)
-      );
+  const renderList = (query = "", mode = "filter") => {
+    const sorted = getSortedProductos();
+    const currentCode = hidden.value;
+    const q = norm(query).trim();
+
+    let list = sorted;
+    let scrollTargetCode = currentCode;
+
+    if (mode === "filter" && q) {
+      const starts = [];
+      const contains = [];
+      for (const p of sorted) {
+        const name = norm(p.nombreproducto);
+        const code = norm(p.codigo);
+        const brand = norm(p.marca);
+        if (name.startsWith(q) || code.startsWith(q)) starts.push(p);
+        else if (name.includes(q) || code.includes(q) || brand.includes(q)) contains.push(p);
+      }
+      list = [...starts, ...contains];
+      scrollTargetCode = list[0]?.codigo ?? "";
+    } else if (currentCode) {
+      const idx = sorted.findIndex(p => p.codigo === currentCode);
+      if (idx >= 0) {
+        const start = Math.max(0, idx - 60);
+        list = sorted.slice(start, start + 180);
+      } else {
+        list = sorted.slice(0, 180);
+      }
+    } else {
+      list = sorted.slice(0, 180);
     }
 
-    const currentCode = hidden.value;
-    const rows = list.slice(0, 120).map(p => {
-      const selClass = p.codigo === currentCode ? "selected" : "";
-      return `
-        <div class="prod-opt ${selClass}" data-code="${esc(p.codigo)}">
-          <span>${esc(p.nombreproducto || p.codigo)}</span>
-          <span class="prod-code">${esc(p.codigo)}${p.marca ? ` · ${esc(p.marca)}` : ""}</span>
-        </div>
-      `;
-    });
+    const rows = list.slice(0, 180).map(p => buildOptHtml(p, p.codigo === currentCode, false));
 
     if (currentCode && !sorted.some(p => p.codigo === currentCode)) {
-      rows.unshift(`
-        <div class="prod-opt selected" data-code="${esc(currentCode)}">
-          <span>${esc(currentCode)} (histórico)</span>
-          <span class="prod-code">SIN CAT.</span>
-        </div>
-      `);
+      rows.unshift(buildOptHtml(currentCode, true, true));
     }
 
     menu.innerHTML = rows.length
@@ -640,12 +664,20 @@ function mountProductPicker(tr, initialCode = "") {
     positionMenu(input, menu);
     menu.classList.add("open");
 
-    const activeEl = menu.querySelector(".prod-opt.selected");
-    if (activeEl) activeEl.scrollIntoView({ block: "nearest" });
+    if (mode === "filter" && q) {
+      menu.scrollTop = 0;
+    } else if (scrollTargetCode) {
+      const target = Array.from(menu.querySelectorAll(".prod-opt[data-code]"))
+        .find(el => el.dataset.code === scrollTargetCode);
+      if (target) {
+        menu.scrollTop = Math.max(0, target.offsetTop - menu.clientHeight / 2 + target.clientHeight / 2);
+      }
+    }
   };
 
   const selectCode = (code) => {
     hidden.value = code;
+    userTyped = false;
     syncLabelFromCode(code);
     const p = productos.find(x => x.codigo === code);
     tr.querySelector(".it-marca").textContent = p?.marca ?? "";
@@ -657,26 +689,44 @@ function mountProductPicker(tr, initialCode = "") {
     recalc();
   };
 
-  menu.addEventListener("mousedown", (e) => {
+  menu.addEventListener("pointerdown", (e) => {
     const opt = e.target.closest(".prod-opt[data-code]");
     if (!opt) return;
+    isPicking = true;
     e.preventDefault();
+    selectCode(opt.dataset.code);
+    setTimeout(() => { isPicking = false; }, 0);
+  });
+
+  menu.addEventListener("click", (e) => {
+    const opt = e.target.closest(".prod-opt[data-code]");
+    if (!opt) return;
     selectCode(opt.dataset.code);
   });
 
   input.addEventListener("focus", () => {
-    renderList(input.value, Boolean(hidden.value));
+    userTyped = false;
+    renderList(input.value, "fromSelected");
   });
 
   input.addEventListener("input", () => {
-    renderList(input.value, false);
+    userTyped = true;
+    renderList(input.value, "filter");
   });
 
   input.addEventListener("blur", () => {
     setTimeout(() => {
+      if (isPicking) return;
       menu.classList.remove("open");
-      syncLabelFromCode(hidden.value);
-    }, 120);
+      if (!userTyped) syncLabelFromCode(hidden.value);
+    }, 180);
+  });
+
+  document.addEventListener("pointerdown", (e) => {
+    if (!menu.classList.contains("open")) return;
+    if (e.target === input || menu.contains(e.target)) return;
+    menu.classList.remove("open");
+    syncLabelFromCode(hidden.value);
   });
 
   tr._picker = {
