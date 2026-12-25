@@ -255,10 +255,10 @@ let currentId = null;
 const $ = (id) => document.getElementById(id);
 
 const esc = (v) => String(v ?? "")
-  .replace(/&/g, "&")
-  .replace(/</g, "<")
-  .replace(/>/g, ">")
-  .replace(/"/g, "\"");
+  .replace(/&/g, "&amp;")
+  .replace(/</g, "&lt;")
+  .replace(/>/g, "&gt;")
+  .replace(/"/g, "&quot;");
 
 function fmtMoney(n) {
   return Number(n || 0).toLocaleString("es-VE", {
@@ -439,8 +439,8 @@ function buildProductOptions(selectedCode = "") {
   for (const p of productos) {
     const sel = p.codigo === selectedCode ? "selected" : "";
     if (sel) found = true;
-    opts.push(`<option value="${esc(p.codigo)}" ${sel}>${esc(p.codigo)} — ${esc(p.nombreproducto || "")}</option>`);
-  }
+    opts.push(`<option value="${esc(p.codigo)}" ${sel}>${esc(p.nombreproducto || p.codigo)}</option>`);
+}
   if (selectedCode && !found) {
     opts.push(`<option value="${esc(selectedCode)}" selected>${esc(selectedCode)} (sin catálogo)</option>`);
   }
