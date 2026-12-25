@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Cotizaciones | SalYater</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --line: #d6dde6;
+      --text: #1c2430;
+      --muted: #5e6b7c;
+      --primary: #0f4c81;
+      --primary-hover: #0b3a63;
+      --danger: #b42318;
+      --ok: #067647;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+    }
+    .wrap { max-width: 1180px; margin: 20px auto; padding: 0 16px 40px; }
+    .topbar {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+      justify-content: space-between; margin-bottom: 14px;
+    }
+    .topbar h1 { margin: 0; font-size: 20px; }
+    .nav-group { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 12px;
+    }
+    .col-2 { grid-column: span 2; }
+    .col-3 { grid-column: span 3; }
+    .col-4 { grid-column: span 4; }
+    .col-6 { grid-column: span 6; }
+    .col-8 { grid-column: span 8; }
+    .col-12 { grid-column: span 12; }
+    @media (max-width: 860px) {
+      .col-2,.col-3,.col-4,.col-6,.col-8 { grid-column: span 12; }
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      font: inherit;
+      background: #fff;
+      color: var(--text);
+    }
+    input[readonly], textarea[readonly] {
+      background: #f1f4f8;
+      color: #3f4b5c;
+    }
+    textarea { resize: vertical; min-height: 62px; }
+    button, .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 14px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--text);
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    button:hover, .btn:hover { background: #eef2f6; }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-danger { color: var(--danger); border-color: #f3c4c0; }
+    .btn-sm { padding: 5px 8px; font-size: 12px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    th, td {
+      border-bottom: 1px solid var(--line);
+      padding: 8px 6px;
+      text-align: left;
+      vertical-align: middle;
+    }
+    th { font-size: 12px; color: var(--muted); background: #f8fafc; }
+    td.num, th.num { text-align: right; }
+    .totals {
+      max-width: 320px;
+      margin-left: auto;
+      margin-top: 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .totals div {
+      display: flex; justify-content: space-between;
+      padding: 7px 12px;
+      border-bottom: 1px solid var(--line);
+    }
+    .totals div:last-child {
+      border-bottom: 0;
+      font-weight: 700;
+      font-size: 15px;
+      background: #f0f5fb;
+    }
+    .status {
+      font-size: 13px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      display: none;
+      margin-bottom: 12px;
+    }
+    .status.ok { display: block; background: #ecfdf3; color: var(--ok); border: 1px solid #abefc6; }
+    .status.err { display: block; background: #fef3f2; color: var(--danger); border: 1px solid #fecdca; }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <h1>Cotizaciones — SalYater</h1>
+      <div class="nav-group">
+        <button id="btnPrev" title="Anterior">◀</button>
+        <select id="selCotizacion" style="min-width:190px"></select>
+        <button id="btnNext" title="Siguiente">▶</button>
+        <button id="btnNueva" class="btn-primary">+ Nueva</button>
+        <button id="btnPdf">Imprimir / PDF</button>
+      </div>
+    </div>
+
+    <div id="status" class="status"></div>
+
+    <div class="card">
+      <div class="grid">
+        <div class="col-2">
+          <label for="idcotizacion">N° Cotización</label>
+          <input id="idcotizacion" type="number" step="1" min="1" readonly />
+        </div>
+        <div class="col-3">
+          <label for="fecha">Fecha (DD/MM/AAAA)</label>
+          <input id="fecha" type="text" placeholder="DD/MM/AAAA" maxlength="10" />
+        </div>
+        <div class="col-4">
+          <label for="idempleado">Elaborado por</label>
+          <select id="idempleado"></select>
+        </div>
+        <div class="col-3">
+          <label for="tasaPdf">Tasa ref. PDF (Bs.)</label>
+          <input id="tasaPdf" type="number" step="0.0001" min="0" value="1.0000" />
+          <div class="hint">Solo para vista PDF (1 = moneda origen)</div>
+        </div>
+
+        <div class="col-6">
+          <label for="idcliente">Cliente (solo registrados, editable)</label>
+          <select id="idcliente"></select>
+        </div>
+        <div class="col-3">
+          <label for="cliRif">RIF</label>
+          <input id="cliRif" type="text" readonly />
+        </div>
+        <div class="col-3">
+          <label for="cliTel">Teléfono</label>
+          <input id="cliTel" type="text" readonly />
+        </div>
+        <div class="col-8">
+          <label for="cliDir">Dirección</label>
+          <input id="cliDir" type="text" readonly />
+        </div>
+        <div class="col-4">
+          <label for="cliCiu">Ciudad</label>
+          <input id="cliCiu" type="text" readonly />
+        </div>
+
+        <div class="col-4">
+          <label for="condiciones">Forma de Pago / Condiciones</label>
+          <input id="condiciones" type="text" placeholder="Ej. Adelantado 100% Orden de Compra" />
+        </div>
+        <div class="col-4">
+          <label for="tiempoentrega">Tiempo de Entrega</label>
+          <input id="tiempoentrega" type="text" placeholder="Ej. 8 dias" />
+        </div>
+        <div class="col-4">
+          <label for="observaciones">Observaciones</label>
+          <input id="observaciones" type="text" />
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <strong>Detalle de Productos / Servicios</strong>
+        <button id="btnAddRow" class="btn-sm">+ Agregar línea</button>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:26%">Producto (código)</th>
+              <th style="width:16%">Marca</th>
+              <th class="num" style="width:9%">Cant.</th>
+              <th class="num" style="width:10%">Dcto %</th>
+              <th class="num" style="width:13%">Precio U.</th>
+              <th class="num" style="width:10%">IVA</th>
+              <th class="num" style="width:12%">Monto</th>
+              <th style="width:4%"></th>
+            </tr>
+          </thead>
+          <tbody id="tbodyItems"></tbody>
+        </table>
+      </div>
+
+      <div class="totals">
+        <div><span>Subtotal</span><strong id="tSubtotal">0,00</strong></div>
+        <div><span>I.V.A.</span><strong id="tIva">0,00</strong></div>
+        <div><span>TOTAL</span><strong id="tTotal">0,00</strong></div>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px">
+        <button id="btnGuardar" class="btn-primary">Guardar cotización</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./js/config.js";
+// const SUPABASE_URL = "https://ticonofiiexskudoxurg.supabase.co"; 
+// const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRpY29ub2ZpaWV4c2t1ZG94dXJnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc0NTA1MzcsImV4cCI6MjExMzAyNjUzN30.V9cJU8RALu2CgLGNctPISWvxsQ5dlSfQmV4CGQk_sts"; -->
+
+let clientes = [];
+let empleados = [];
+let productos = [];
+let cotList = [];
+let currentId = null;
+
+const $ = (id) => document.getElementById(id);
+
+const esc = (v) => String(v ?? "")
+  .replace(/&/g, "&")
+  .replace(/</g, "<")
+  .replace(/>/g, ">")
+  .replace(/"/g, "\"");
+
+function fmtMoney(n) {
+  return Number(n || 0).toLocaleString("es-VE", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+}
+
+function showStatus(msg, type = "ok") {
+  const el = $("status");
+  el.textContent = msg;
+  el.className = "status " + type;
+}
+
+function clearStatus() {
+  $("status").className = "status";
+  $("status").textContent = "";
+}
+
+function toDisplayDate(iso) {
+  if (!iso) return "";
+  const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : "";
+}
+
+function toIsoDate(dmy) {
+  const s = String(dmy || "").trim();
+  if (!s) return null;
+  const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (!m) throw new Error("La fecha debe tener formato DD/MM/AAAA");
+  const d = Number(m[1]), mo = Number(m[2]), y = Number(m[3]);
+  const dt = new Date(y, mo - 1, d);
+  if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) {
+    throw new Error("Fecha inválida");
+  }
+  return `${m[3]}-${m[2]}-${m[1]}`;
+}
+
+async function sb(path, options = {}) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    ...options,
+    headers: {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+      "Content-Type": "application/json",
+      ...(options.headers || {})
+    }
+  });
+  const text = await res.text();
+  if (!res.ok) {
+    let detail = text;
+    try {
+      const j = JSON.parse(text);
+      detail = j.message || j.details || j.hint || text;
+    } catch {}
+    throw new Error(`HTTP ${res.status}: ${detail}`);
+  }
+  if (!text) return null;
+  return JSON.parse(text);
+}
+
+function fillClienteReadonly() {
+  const id = $("idcliente").value;
+  const c = clientes.find(x => x.idcliente === id);
+  $("cliRif").value = c?.rif ?? "";
+  $("cliTel").value = c?.telefono ?? "";
+  $("cliDir").value = c?.direccion ?? "";
+  $("cliCiu").value = c?.ciudad ?? "";
+}
+
+function buildProductOptions(selectedCode = "") {
+  const opts = ['<option value="">-- Seleccionar --</option>'];
+  for (const p of productos) {
+    const sel = p.codigo === selectedCode ? "selected" : "";
+    opts.push(`<option value="${esc(p.codigo)}" ${sel}>${esc(p.codigo)} — ${esc(p.nombreproducto || "")}</option>`);
+  }
+  return opts.join("");
+}
+
+function addRow(item = {}) {
+  const tr = document.createElement("tr");
+  const code = item.codigo ?? "";
+  const prod = productos.find(p => p.codigo === code);
+  const cant = Number(item.cantidad ?? 1);
+  const dcto = Number(item.descuento ?? 0);
+  const precio = Number(item.precioventa ?? prod?.preciounidad ?? 0);
+  const iva = Number(item.fraccioniva ?? 0.16);
+
+  tr.innerHTML = `
+    <td><select class="it-codigo">${buildProductOptions(code)}</select></td>
+    <td class="it-marca">${esc(prod?.marca ?? "")}</td>
+    <td><input class="it-cant num" type="number" step="1" min="1" value="${cant}" /></td>
+    <td><input class="it-dcto num" type="number" step="0.01" min="0" max="100" value="${dcto}" /></td>
+    <td><input class="it-precio num" type="number" step="0.01" min="0" value="${precio}" /></td>
+    <td><input class="it-iva num" type="number" step="0.01" min="0" max="1" value="${iva}" /></td>
+    <td class="it-monto num">0,00</td>
+    <td><button type="button" class="btn-sm btn-danger it-del" title="Quitar">✕</button></td>
+  `;
+
+  tr.querySelector(".it-codigo").addEventListener("change", (e) => {
+    const p = productos.find(x => x.codigo === e.target.value);
+    tr.querySelector(".it-marca").textContent = p?.marca ?? "";
+    if (p && p.preciounidad != null && Number(tr.querySelector(".it-precio").value) === 0) {
+      tr.querySelector(".it-precio").value = Number(p.preciounidad);
+    }
+    recalc();
+  });
+  tr.querySelectorAll("input").forEach(inp => inp.addEventListener("input", recalc));
+  tr.querySelector(".it-del").addEventListener("click", () => {
+    tr.remove();
+    recalc();
+  });
+  $("tbodyItems").appendChild(tr);
+  recalc();
+}
+
+function recalc() {
+  let subtotal = 0;
+  let ivaTotal = 0;
+  $("tbodyItems").querySelectorAll("tr").forEach(tr => {
+    const cant = Number(tr.querySelector(".it-cant").value || 0);
+    const dcto = Number(tr.querySelector(".it-dcto").value || 0);
+    const precio = Number(tr.querySelector(".it-precio").value || 0);
+    const fracIva = Number(tr.querySelector(".it-iva").value || 0);
+    const base = cant * precio * (1 - dcto / 100);
+    tr.querySelector(".it-monto").textContent = fmtMoney(base);
+    subtotal += base;
+    ivaTotal += base * fracIva;
+  });
+  $("tSubtotal").textContent = fmtMoney(subtotal);
+  $("tIva").textContent = fmtMoney(ivaTotal);
+  $("tTotal").textContent = fmtMoney(subtotal + ivaTotal);
+}
+
+function renderCotSelect() {
+  const sel = $("selCotizacion");
+  sel.innerHTML = cotList
+    .map(c => `<option value="${c.idcotizacion}">#${c.idcotizacion} — ${esc(c.idcliente || "")}</option>`)
+    .join("");
+  if (currentId != null) sel.value = String(currentId);
+}
+
+async function loadCatalogs() {
+  const [cls, emps, prods, cots] = await Promise.all([
+    sb("clientes?select=idcliente,nombrecompania,rif,telefono,direccion,ciudad&order=nombrecompania.asc"),
+    sb("empleados?select=idempleado,nombre,apellidos&order=nombre.asc"),
+    sb("productos?select=codigo,nombreproducto,marca,preciounidad&order=codigo.asc"),
+    sb("cotizaciones?select=idcotizacion,idcliente,fecha&order=idcotizacion.desc&limit=500")
+  ]);
+  clientes = cls || [];
+  empleados = emps || [];
+  productos = prods || [];
+  cotList = cots || [];
+
+  $("idcliente").innerHTML = ['<option value="">-- Seleccionar cliente --</option>']
+    .concat(clientes.map(c => `<option value="${esc(c.idcliente)}">${esc(c.nombrecompania)} (${esc(c.idcliente)})</option>`))
+    .join("");
+
+  $("idempleado").innerHTML = ['<option value="">-- Seleccionar --</option>']
+    .concat(empleados.map(e => `<option value="${e.idempleado}">${esc([e.nombre, e.apellidos].filter(Boolean).join(" "))}</option>`))
+    .join("");
+
+  renderCotSelect();
+}
+
+async function loadCotizacion(id) {
+  clearStatus();
+  const rows = await sb(`cotizaciones?idcotizacion=eq.${encodeURIComponent(id)}&select=*`);
+  if (!rows || !rows.length) {
+    showStatus(`No se encontró la cotización #${id}`, "err");
+    return;
+  }
+  const c = rows[0];
+  currentId = c.idcotizacion;
+  $("idcotizacion").value = c.idcotizacion;
+  $("idcotizacion").readOnly = true;
+  $("fecha").value = toDisplayDate(c.fecha);
+  $("idcliente").value = c.idcliente ?? "";
+  $("idempleado").value = c.idempleado ?? "";
+  $("condiciones").value = c.condiciones ?? "";
+  $("tiempoentrega").value = c.tiempoentrega ?? "";
+  $("observaciones").value = c.observaciones ?? "";
+  fillClienteReadonly();
+
+  const dets = await sb(`detalles_cotizaciones?idcotizacion=eq.${encodeURIComponent(id)}&select=*&order=codigo.asc`);
+  $("tbodyItems").innerHTML = "";
+  if (dets && dets.length) dets.forEach(d => addRow(d));
+  else addRow();
+
+  renderCotSelect();
+}
+
+async function startNueva() {
+  clearStatus();
+  currentId = null;
+  const maxId = cotList.length ? Math.max(...cotList.map(c => Number(c.idcotizacion))) : 0;
+  $("idcotizacion").value = maxId + 1;
+  $("idcotizacion").readOnly = false;
+  const hoy = new Date();
+  $("fecha").value = `${String(hoy.getDate()).padStart(2, "0")}/${String(hoy.getMonth() + 1).padStart(2, "0")}/${hoy.getFullYear()}`;
+  $("idcliente").value = "";
+  $("idempleado").value = "";
+  $("condiciones").value = "Adelantado 100% Orden de Compra";
+  $("tiempoentrega").value = "8 dias";
+  $("observaciones").value = "";
+  fillClienteReadonly();
+  $("tbodyItems").innerHTML = "";
+  addRow();
+}
+
+async function guardar() {
+  clearStatus();
+  try {
+    const idcot = Number($("idcotizacion").value);
+    if (!Number.isInteger(idcot) || idcot <= 0) throw new Error("N° de cotización inválido");
+
+    const idcliente = $("idcliente").value;
+    if (!idcliente) throw new Error("Selecciona un cliente registrado");
+
+    const idempleado = $("idempleado").value ? Number($("idempleado").value) : null;
+    const fechaIso = toIsoDate($("fecha").value);
+
+    const seen = new Set();
+    const items = [];
+    $("tbodyItems").querySelectorAll("tr").forEach(tr => {
+      const codigo = tr.querySelector(".it-codigo").value;
+      if (!codigo) return;
+      if (seen.has(codigo)) throw new Error(`Producto duplicado: ${codigo}`);
+      seen.add(codigo);
+      const cantidad = Number(tr.querySelector(".it-cant").value);
+      if (!Number.isInteger(cantidad) || cantidad <= 0) {
+        throw new Error(`Cantidad debe ser entero positivo (${codigo})`);
+      }
+      items.push({
+        idcotizacion: idcot,
+        codigo,
+        cantidad,
+        descuento: Number(tr.querySelector(".it-dcto").value || 0),
+        precioventa: Number(tr.querySelector(".it-precio").value || 0),
+        fraccioniva: Number(tr.querySelector(".it-iva").value || 0.16)
+      });
+    });
+
+    if (!items.length) throw new Error("Agrega al menos una línea de detalle");
+
+    const header = {
+      idcliente,
+      idempleado,
+      fecha: fechaIso,
+      condiciones: $("condiciones").value.trim() || null,
+      tiempoentrega: $("tiempoentrega").value.trim() || null,
+      observaciones: $("observaciones").value.trim() || null
+    };
+
+    if (currentId === null) {
+      const created = await sb("cotizaciones", {
+        method: "POST",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify({ idcotizacion: idcot, ...header })
+      });
+      currentId = created?.[0]?.idcotizacion ?? idcot;
+    } else {
+      await sb(`cotizaciones?idcotizacion=eq.${encodeURIComponent(currentId)}`, {
+        method: "PATCH",
+        body: JSON.stringify(header)
+      });
+      await sb(`detalles_cotizaciones?idcotizacion=eq.${encodeURIComponent(currentId)}`, {
+        method: "DELETE"
+      });
+    }
+
+    await sb("detalles_cotizaciones", {
+      method: "POST",
+      body: JSON.stringify(items)
+    });
+
+    cotList = await sb("cotizaciones?select=idcotizacion,idcliente,fecha&order=idcotizacion.desc&limit=500") || [];
+    await loadCotizacion(currentId);
+    showStatus(`Cotización #${currentId} guardada correctamente.`, "ok");
+  } catch (err) {
+    showStatus(err.message, "err");
+  }
+}
+
+$("idcliente").addEventListener("change", fillClienteReadonly);
+$("btnAddRow").addEventListener("click", () => addRow());
+$("btnNueva").addEventListener("click", startNueva);
+$("btnGuardar").addEventListener("click", guardar);
+$("selCotizacion").addEventListener("change", (e) => loadCotizacion(e.target.value));
+
+$("btnPrev").addEventListener("click", () => {
+  const idx = cotList.findIndex(c => c.idcotizacion === currentId);
+  if (idx >= 0 && idx < cotList.length - 1) loadCotizacion(cotList[idx + 1].idcotizacion);
+});
+$("btnNext").addEventListener("click", () => {
+  const idx = cotList.findIndex(c => c.idcotizacion === currentId);
+  if (idx > 0) loadCotizacion(cotList[idx - 1].idcotizacion);
+});
+$("btnPdf").addEventListener("click", () => {
+  if (currentId == null) return showStatus("Guarda la cotización antes de imprimir.", "err");
+  const tasa = Number($("tasaPdf").value || 1);
+  const url = `./cotizacion-pdf.html?idcotizacion=${encodeURIComponent(currentId)}&tasa=${encodeURIComponent(tasa)}`;
+  window.open(url, "_blank");
+});
+
+(async () => {
+  try {
+    await loadCatalogs();
+    const qs = new URLSearchParams(location.search).get("idcotizacion");
+    if (qs) await loadCotizacion(qs);
+    else if (cotList.length) await loadCotizacion(cotList[0].idcotizacion);
+    else await startNueva();
+  } catch (err) {
+    showStatus(err.message, "err");
+  }
+})();
+</script>
+</body>
+</html>
