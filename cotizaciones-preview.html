@@ -1,0 +1,797 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Cotizaciones (Preview) | SalYater</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --line: #d6dde6;
+      --text: #1c2430;
+      --muted: #5e6b7c;
+      --primary: #0f4c81;
+      --primary-hover: #0b3a63;
+      --danger: #b42318;
+      --ok: #067647;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13.5px;
+    }
+    .wrap { max-width: 1160px; margin: 14px auto; padding: 0 12px 32px; }
+
+    /* Encabezado compacto en una sola agrupación */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+    }
+    .topbar h1 { margin: 0; font-size: 17px; white-space: nowrap; }
+    .topbar h1 span { font-size: 11px; font-weight: 600; color: var(--muted); }
+    .nav-group {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    #selCotizacion {
+      width: auto;
+      min-width: 125px;
+      max-width: 175px;
+      padding: 6px 8px;
+      font-size: 12.5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 13px 14px;
+      margin-bottom: 12px;
+    }
+    .section-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin: 0 0 10px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 10px;
+    }
+    .col-2 { grid-column: span 2; }
+    .col-3 { grid-column: span 3; }
+    .col-4 { grid-column: span 4; }
+    .col-5 { grid-column: span 5; }
+    .col-6 { grid-column: span 6; }
+    .col-7 { grid-column: span 7; }
+    .col-8 { grid-column: span 8; }
+    .col-12 { grid-column: span 12; }
+
+    @media (max-width: 900px) {
+      .col-2, .col-3, .col-4, .col-5, .col-6, .col-7, .col-8 { grid-column: span 6; }
+    }
+    @media (max-width: 580px) {
+      .col-2, .col-3, .col-4, .col-5, .col-6, .col-7, .col-8 { grid-column: span 12; }
+      .topbar { padding: 10px; }
+      #selCotizacion { max-width: 145px; }
+    }
+
+    label {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 6.5px 9px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      font: inherit;
+      font-size: 13px;
+      background: #fff;
+      color: var(--text);
+    }
+    input[readonly], textarea[readonly] {
+      background: #f1f4f8;
+      color: #3f4b5c;
+    }
+    button, .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6.5px 11px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--text);
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    button:hover, .btn:hover { background: #eef2f6; }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-danger { color: var(--danger); border-color: #f3c4c0; }
+    .btn-sm { padding: 4px 7px; font-size: 11.5px; }
+
+    /* Detalle de productos compactado */
+    .detail-card { padding: 11px 12px; }
+    .detail-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 4px;
+      font-size: 12px;
+    }
+    .detail-table th, .detail-table td {
+      border-bottom: 1px solid var(--line);
+      padding: 5px 5px;
+      text-align: left;
+      vertical-align: middle;
+    }
+    .detail-table th {
+      font-size: 11px;
+      color: var(--muted);
+      background: #f8fafc;
+      font-weight: 600;
+    }
+    .detail-table select, .detail-table input {
+      padding: 4px 6px;
+      font-size: 11.5px;
+    }
+    .detail-table td.num, .detail-table th.num { text-align: right; }
+    .detail-table .it-marca { font-size: 11.5px; color: var(--muted); }
+    .detail-table .it-monto { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+    .totals {
+      max-width: 290px;
+      margin-left: auto;
+      margin-top: 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+      font-size: 12.5px;
+    }
+    .totals div {
+      display: flex;
+      justify-content: space-between;
+      padding: 5.5px 10px;
+      border-bottom: 1px solid var(--line);
+    }
+    .totals div:last-child {
+      border-bottom: 0;
+      font-weight: 700;
+      font-size: 14px;
+      background: #f0f5fb;
+    }
+    .footer-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+    .status {
+      font-size: 12.5px;
+      padding: 7px 11px;
+      border-radius: 6px;
+      display: none;
+      margin-bottom: 10px;
+    }
+    .status.ok { display: block; background: #ecfdf3; color: var(--ok); border: 1px solid #abefc6; }
+    .status.err { display: block; background: #fef3f2; color: var(--danger); border: 1px solid #fecdca; }
+    .hint { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .row-actions { display: flex; gap: 3px; justify-content: flex-end; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <h1>SalYater <span>· Preview</span></h1>
+      <div class="nav-group">
+        <button id="btnPrev" type="button" title="Anterior">◀</button>
+        <select id="selCotizacion" aria-label="Seleccionar cotización"></select>
+        <button id="btnNext" type="button" title="Siguiente">▶</button>
+        <button id="btnNueva" type="button" class="btn-primary">+ Nueva</button>
+        <button id="btnSyncCatalog" type="button" title="Sincronizar cambios locales y actualizar catálogo">↻ Catálogo</button>
+        <span id="syncBadge" class="hint" style="margin:0"></span>
+      </div>
+    </div>
+
+    <div id="status" class="status"></div>
+
+    <!-- Sección 1: Datos propios de la oferta -->
+    <div class="card">
+      <div class="section-title">Datos de la oferta</div>
+      <div class="grid">
+        <div class="col-2">
+          <label for="idcotizacion">N° Cotización</label>
+          <input id="idcotizacion" type="number" step="1" min="1" readonly />
+        </div>
+        <div class="col-2">
+          <label for="fecha">Fecha</label>
+          <input id="fecha" type="text" placeholder="DD/MM/AAAA" maxlength="10" />
+        </div>
+        <div class="col-4">
+          <label for="idempleado">Elaborado por</label>
+          <select id="idempleado"></select>
+        </div>
+        <div class="col-4">
+          <label for="tasaPdf">Tasa ref. PDF (Bs.)</label>
+          <input id="tasaPdf" type="number" step="0.0001" min="0" value="1.0000" />
+          <div class="hint">Solo vista PDF (1 = moneda origen)</div>
+        </div>
+
+        <div class="col-4">
+          <label for="condiciones">Forma de Pago / Condiciones</label>
+          <select id="condiciones"></select>
+        </div>
+        <div class="col-3">
+          <label for="tiempoentrega">Tiempo de Entrega</label>
+          <select id="tiempoentrega"></select>
+        </div>
+        <div class="col-5">
+          <label for="observaciones">Observaciones</label>
+          <input id="observaciones" type="text" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Sección 2: Datos del cliente -->
+    <div class="card">
+      <div class="section-title">Datos del cliente</div>
+      <div class="grid">
+        <div class="col-5">
+          <label for="idcliente">Cliente (registrados)</label>
+          <select id="idcliente"></select>
+        </div>
+        <div class="col-3">
+          <label for="cliRif">RIF</label>
+          <input id="cliRif" type="text" readonly />
+        </div>
+        <div class="col-4">
+          <label for="cliTel">Teléfono</label>
+          <input id="cliTel" type="text" readonly />
+        </div>
+        <div class="col-8">
+          <label for="cliDir">Dirección</label>
+          <input id="cliDir" type="text" readonly />
+        </div>
+        <div class="col-4">
+          <label for="cliCiu">Ciudad</label>
+          <input id="cliCiu" type="text" readonly />
+        </div>
+      </div>
+    </div>
+
+    <!-- Sección 3: Detalle de productos -->
+    <div class="card detail-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+        <div class="section-title" style="margin:0">Detalle de productos / servicios</div>
+        <button id="btnAddRow" type="button" class="btn-sm">+ Agregar línea</button>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="detail-table">
+          <thead>
+            <tr>
+              <th style="width:31%">Producto (código)</th>
+              <th style="width:13%">Marca</th>
+              <th class="num" style="width:8%">Cant.</th>
+              <th class="num" style="width:8%">Dcto %</th>
+              <th class="num" style="width:12%">Precio U.</th>
+              <th class="num" style="width:8%">IVA</th>
+              <th class="num" style="width:12%">Monto</th>
+              <th style="width:8%"></th>
+            </tr>
+          </thead>
+          <tbody id="tbodyItems"></tbody>
+        </table>
+      </div>
+
+      <div class="totals">
+        <div><span>Subtotal</span><strong id="tSubtotal">0,00</strong></div>
+        <div><span>I.V.A.</span><strong id="tIva">0,00</strong></div>
+        <div><span>TOTAL</span><strong id="tTotal">0,00</strong></div>
+      </div>
+
+      <div class="footer-actions">
+        <button id="btnPdf" type="button">Imprimir / PDF</button>
+        <button id="btnGuardar" type="button" class="btn-primary">Guardar cotización</button>
+      </div>
+    </div>
+  </div>
+
+<script type="module">
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./js/config.js";
+
+const CACHE_KEY = "salyater_productos_cache_v1";
+const DIRTY_KEY = "salyater_productos_dirty_v1";
+const CACHE_TTL_MS = 1000 * 60 * 60 * 12;
+
+let clientes = [];
+let empleados = [];
+let productos = [];
+let condicionesPago = [];
+let tiemposEntrega = [];
+let cotList = [];
+let currentId = null;
+
+const $ = (id) => document.getElementById(id);
+
+const esc = (v) => String(v ?? "")
+  .replace(/&/g, "&")
+  .replace(/</g, "<")
+  .replace(/>/g, ">")
+  .replace(/"/g, """)
+  .replace(/'/g, "'");
+
+function fmtMoney(n) {
+  return Number(n || 0).toLocaleString("es-VE", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+}
+
+function todayDmy() {
+  const hoy = new Date();
+  return `${String(hoy.getDate()).padStart(2, "0")}/${String(hoy.getMonth() + 1).padStart(2, "0")}/${hoy.getFullYear()}`;
+}
+
+function showStatus(msg, type = "ok") {
+  const el = $("status");
+  el.textContent = msg;
+  el.className = "status " + type;
+}
+
+function clearStatus() {
+  $("status").className = "status";
+  $("status").textContent = "";
+}
+
+function toDisplayDate(iso) {
+  if (!iso) return "";
+  const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : "";
+}
+
+function toIsoDate(dmy) {
+  const s = String(dmy || "").trim();
+  if (!s) return null;
+  const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (!m) throw new Error("La fecha debe tener formato DD/MM/AAAA");
+  const d = Number(m[1]), mo = Number(m[2]), y = Number(m[3]);
+  const dt = new Date(y, mo - 1, d);
+  if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) {
+    throw new Error("Fecha inválida");
+  }
+  return `${m[3]}-${m[2]}-${m[1]}`;
+}
+
+async function sb(path, options = {}) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    ...options,
+    headers: {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+      "Content-Type": "application/json",
+      ...(options.headers || {})
+    }
+  });
+  const text = await res.text();
+  if (!res.ok) {
+    let detail = text;
+    try {
+      const j = JSON.parse(text);
+      detail = j.message || j.details || j.hint || text;
+    } catch {}
+    throw new Error(`HTTP ${res.status}: ${detail}`);
+  }
+  if (!text) return null;
+  return JSON.parse(text);
+}
+
+function getDirtyMap() {
+  try { return JSON.parse(localStorage.getItem(DIRTY_KEY) || "{}"); }
+  catch { return {}; }
+}
+
+function setDirtyMap(map) {
+  try { localStorage.setItem(DIRTY_KEY, JSON.stringify(map)); }
+  catch {}
+  updateSyncBadge();
+}
+
+function updateSyncBadge() {
+  const pending = Object.keys(getDirtyMap()).length;
+  const el = $("syncBadge");
+  if (!el) return;
+  el.textContent = pending ? `${pending} pend.` : "Al día";
+}
+
+function loadCache() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+    return raw && Array.isArray(raw.data) ? raw : null;
+  } catch { return null; }
+}
+
+function saveCache(data) {
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), data })); }
+  catch {}
+}
+
+function markProductoDirty(prod) {
+  if (!prod?.codigo) return;
+  const map = getDirtyMap();
+  map[prod.codigo] = {
+    codigo: prod.codigo,
+    nombreproducto: prod.nombreproducto ?? null,
+    marca: prod.marca ?? null,
+    preciounidad: prod.preciounidad ?? null
+  };
+  setDirtyMap(map);
+  const idx = productos.findIndex(p => p.codigo === prod.codigo);
+  if (idx >= 0) productos[idx] = { ...productos[idx], ...map[prod.codigo] };
+  else productos.push(map[prod.codigo]);
+  saveCache(productos);
+}
+
+async function fetchAllProductos() {
+  const all = [];
+  const pageSize = 1000;
+  let offset = 0;
+  while (true) {
+    const batch = await sb(
+      `productos?select=codigo,nombreproducto,marca,preciounidad&order=codigo.asc&limit=${pageSize}&offset=${offset}`
+    );
+    if (!batch || !batch.length) break;
+    all.push(...batch);
+    if (batch.length < pageSize) break;
+    offset += pageSize;
+  }
+  return all;
+}
+
+async function syncCatalogoBidireccional(forcePull = false) {
+  const dirtyList = Object.values(getDirtyMap());
+  if (dirtyList.length) {
+    await sb("productos?on_conflict=codigo", {
+      method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify(dirtyList)
+    });
+    setDirtyMap({});
+  }
+  const cached = loadCache();
+  const expired = !cached || (Date.now() - (cached.ts || 0)) > CACHE_TTL_MS;
+  if (forcePull || dirtyList.length || expired || !cached?.data?.length) {
+    productos = await fetchAllProductos();
+    saveCache(productos);
+  } else {
+    productos = cached.data;
+  }
+  updateSyncBadge();
+  return productos;
+}
+
+function fillSelectOptions(selectId, list, currentValue = "", placeholder = "-- Seleccionar --") {
+  const sel = $(selectId);
+  const values = list.map(x => x.idkey);
+  const opts = [`<option value="">${esc(placeholder)}</option>`];
+  for (const v of values) {
+    opts.push(`<option value="${esc(v)}" ${v === currentValue ? "selected" : ""}>${esc(v)}</option>`);
+  }
+  if (currentValue && !values.includes(currentValue)) {
+    opts.push(`<option value="${esc(currentValue)}" selected>${esc(currentValue)} (histórico)</option>`);
+  }
+  sel.innerHTML = opts.join("");
+}
+
+function fillClienteReadonly() {
+  const c = clientes.find(x => x.idcliente === $("idcliente").value);
+  $("cliRif").value = c?.rif ?? "";
+  $("cliTel").value = c?.telefono ?? "";
+  $("cliDir").value = c?.direccion ?? "";
+  $("cliCiu").value = c?.ciudad ?? "";
+}
+
+function buildProductOptions(selectedCode = "") {
+  const opts = ['<option value="">-- Seleccionar --</option>'];
+  let found = false;
+  for (const p of productos) {
+    const sel = p.codigo === selectedCode ? "selected" : "";
+    if (sel) found = true;
+    opts.push(`<option value="${esc(p.codigo)}" ${sel}>${esc(p.nombreproducto || p.codigo)}</option>`);
+  }
+  if (selectedCode && !found) {
+    opts.push(`<option value="${esc(selectedCode)}" selected>${esc(selectedCode)} (sin catálogo)</option>`);
+  }
+  return opts.join("");
+}
+
+function addRow(item = {}) {
+  const tr = document.createElement("tr");
+  const code = item.codigo ?? "";
+  const prod = productos.find(p => p.codigo === code);
+  const cant = Number(item.cantidad ?? 1);
+  const dcto = Number(item.descuento ?? 0);
+  const precio = Number(item.precioventa ?? prod?.preciounidad ?? 0);
+  const iva = Number(item.fraccioniva ?? 0.16);
+
+  tr.innerHTML = `
+    <td><select class="it-codigo">${buildProductOptions(code)}</select></td>
+    <td class="it-marca">${esc(prod?.marca ?? "")}</td>
+    <td><input class="it-cant num" type="number" step="1" min="1" value="${cant}" /></td>
+    <td><input class="it-dcto num" type="number" step="0.01" min="0" max="100" value="${dcto}" /></td>
+    <td><input class="it-precio num" type="number" step="0.01" min="0" value="${precio}" /></td>
+    <td><input class="it-iva num" type="number" step="0.01" min="0" max="1" value="${iva}" /></td>
+    <td class="it-monto num">0,00</td>
+    <td>
+      <div class="row-actions">
+        <button type="button" class="btn-sm it-edit-cache" title="Actualizar en caché">✎</button>
+        <button type="button" class="btn-sm btn-danger it-del" title="Quitar">✕</button>
+      </div>
+    </td>
+  `;
+
+  tr.querySelector(".it-codigo").addEventListener("change", (e) => {
+    const p = productos.find(x => x.codigo === e.target.value);
+    tr.querySelector(".it-marca").textContent = p?.marca ?? "";
+    if (p && p.preciounidad != null && Number(tr.querySelector(".it-precio").value) === 0) {
+      tr.querySelector(".it-precio").value = Number(p.preciounidad);
+    }
+    recalc();
+  });
+
+  tr.querySelector(".it-edit-cache").addEventListener("click", () => {
+    const codigo = tr.querySelector(".it-codigo").value;
+    if (!codigo) return showStatus("Selecciona un producto primero.", "err");
+    const actual = productos.find(p => p.codigo === codigo) || { codigo };
+    const nuevoNombre = prompt("Nombre del producto:", actual.nombreproducto ?? "");
+    if (nuevoNombre === null) return;
+    const nuevaMarca = prompt("Marca:", actual.marca ?? tr.querySelector(".it-marca").textContent ?? "");
+    if (nuevaMarca === null) return;
+    const nuevoPrecio = Number(tr.querySelector(".it-precio").value || 0);
+    markProductoDirty({ codigo, nombreproducto: nuevoNombre.trim(), marca: nuevaMarca.trim(), preciounidad: nuevoPrecio });
+    tr.querySelector(".it-marca").textContent = nuevaMarca.trim();
+    document.querySelectorAll(".it-codigo").forEach(sel => {
+      const cur = sel.value;
+      sel.innerHTML = buildProductOptions(cur);
+    });
+    showStatus(`Producto ${codigo} actualizado en caché.`, "ok");
+  });
+
+  tr.querySelectorAll("input").forEach(inp => inp.addEventListener("input", recalc));
+  tr.querySelector(".it-del").addEventListener("click", () => { tr.remove(); recalc(); });
+  $("tbodyItems").appendChild(tr);
+  recalc();
+}
+
+function recalc() {
+  let subtotal = 0, ivaTotal = 0;
+  $("tbodyItems").querySelectorAll("tr").forEach(tr => {
+    const cant = Number(tr.querySelector(".it-cant").value || 0);
+    const dcto = Number(tr.querySelector(".it-dcto").value || 0);
+    const precio = Number(tr.querySelector(".it-precio").value || 0);
+    const fracIva = Number(tr.querySelector(".it-iva").value || 0);
+    const base = cant * precio * (1 - dcto / 100);
+    tr.querySelector(".it-monto").textContent = fmtMoney(base);
+    subtotal += base;
+    ivaTotal += base * fracIva;
+  });
+  $("tSubtotal").textContent = fmtMoney(subtotal);
+  $("tIva").textContent = fmtMoney(ivaTotal);
+  $("tTotal").textContent = fmtMoney(subtotal + ivaTotal);
+}
+
+function renderCotSelect() {
+  const sel = $("selCotizacion");
+  sel.innerHTML = cotList
+    .map(c => `<option value="${c.idcotizacion}">#${c.idcotizacion} - ${esc(c.idcliente || "")}</option>`)
+    .join("");
+  if (currentId != null) sel.value = String(currentId);
+}
+
+async function loadCatalogs() {
+  const [cls, emps, prods, cots, conds, tEntregas] = await Promise.all([
+    sb("clientes?select=idcliente,nombrecompania,rif,telefono,direccion,ciudad&order=nombrecompania.asc"),
+    sb("empleados?select=idempleado,nombre,apellidos&order=nombre.asc"),
+    syncCatalogoBidireccional(false),
+    sb("cotizaciones?select=idcotizacion,idcliente,fecha&order=idcotizacion.desc&limit=500"),
+    sb("condiciones_pago?select=idkey&order=idkey.asc"),
+    sb("tiempos_entrega?select=idkey&order=idkey.asc")
+  ]);
+  clientes = cls || [];
+  empleados = emps || [];
+  productos = prods || [];
+  cotList = cots || [];
+  condicionesPago = conds || [];
+  tiemposEntrega = tEntregas || [];
+
+  $("idcliente").innerHTML = ['<option value="">-- Seleccionar cliente --</option>']
+    .concat(clientes.map(c => `<option value="${esc(c.idcliente)}">${esc(c.nombrecompania)} (${esc(c.idcliente)})</option>`))
+    .join("");
+
+  $("idempleado").innerHTML = ['<option value="">-- Seleccionar --</option>']
+    .concat(empleados.map(e => `<option value="${e.idempleado}">${esc([e.nombre, e.apellidos].filter(Boolean).join(" "))}</option>`))
+    .join("");
+
+  fillSelectOptions("condiciones", condicionesPago, "", "-- Seleccionar --");
+  fillSelectOptions("tiempoentrega", tiemposEntrega, "", "-- Seleccionar --");
+  renderCotSelect();
+  updateSyncBadge();
+}
+
+async function loadCotizacion(id) {
+  clearStatus();
+  const rows = await sb(`cotizaciones?idcotizacion=eq.${encodeURIComponent(id)}&select=*`);
+  if (!rows || !rows.length) return showStatus(`No se encontró la cotización #${id}`, "err");
+  const c = rows[0];
+  currentId = c.idcotizacion;
+  $("idcotizacion").value = c.idcotizacion;
+  $("idcotizacion").readOnly = true;
+  $("fecha").value = toDisplayDate(c.fecha) || todayDmy();
+  $("idcliente").value = c.idcliente ?? "";
+  $("idempleado").value = c.idempleado ?? "";
+  fillSelectOptions("condiciones", condicionesPago, c.condiciones ?? "", "-- Seleccionar --");
+  fillSelectOptions("tiempoentrega", tiemposEntrega, c.tiempoentrega ?? "", "-- Seleccionar --");
+  $("observaciones").value = c.observaciones ?? "";
+  fillClienteReadonly();
+
+  const dets = await sb(`detalles_cotizaciones?idcotizacion=eq.${encodeURIComponent(id)}&select=*&order=codigo.asc`);
+  $("tbodyItems").innerHTML = "";
+  if (dets && dets.length) dets.forEach(d => addRow(d));
+  else addRow();
+  renderCotSelect();
+}
+
+async function startNueva() {
+  clearStatus();
+  currentId = null;
+  const maxId = cotList.length ? Math.max(...cotList.map(c => Number(c.idcotizacion))) : 0;
+  $("idcotizacion").value = maxId + 1;
+  $("idcotizacion").readOnly = false;
+  $("fecha").value = todayDmy();
+  $("idcliente").value = "";
+  $("idempleado").value = "";
+  fillSelectOptions("condiciones", condicionesPago, "Adelantado 100% Orden de Compra", "-- Seleccionar --");
+  fillSelectOptions("tiempoentrega", tiemposEntrega, "8 dias", "-- Seleccionar --");
+  $("observaciones").value = "";
+  fillClienteReadonly();
+  $("tbodyItems").innerHTML = "";
+  addRow();
+}
+
+async function guardar() {
+  clearStatus();
+  try {
+    const idcot = Number($("idcotizacion").value);
+    if (!Number.isInteger(idcot) || idcot <= 0) throw new Error("N° de cotización inválido");
+    const idcliente = $("idcliente").value;
+    if (!idcliente) throw new Error("Selecciona un cliente registrado");
+    const idempleado = $("idempleado").value ? Number($("idempleado").value) : null;
+    const fechaIso = toIsoDate($("fecha").value);
+
+    const seen = new Set();
+    const items = [];
+    $("tbodyItems").querySelectorAll("tr").forEach(tr => {
+      const codigo = tr.querySelector(".it-codigo").value;
+      if (!codigo) return;
+      if (seen.has(codigo)) throw new Error(`Producto duplicado: ${codigo}`);
+      seen.add(codigo);
+      const cantidad = Number(tr.querySelector(".it-cant").value);
+      if (!Number.isInteger(cantidad) || cantidad <= 0) throw new Error(`Cantidad inválida (${codigo})`);
+      items.push({
+        idcotizacion: idcot,
+        codigo,
+        cantidad,
+        descuento: Number(tr.querySelector(".it-dcto").value || 0),
+        precioventa: Number(tr.querySelector(".it-precio").value || 0),
+        fraccioniva: Number(tr.querySelector(".it-iva").value || 0.16)
+      });
+    });
+    if (!items.length) throw new Error("Agrega al menos una línea de detalle");
+
+    const header = {
+      idcliente,
+      idempleado,
+      fecha: fechaIso,
+      condiciones: $("condiciones").value.trim() || null,
+      tiempoentrega: $("tiempoentrega").value.trim() || null,
+      observaciones: $("observaciones").value.trim() || null
+    };
+
+    if (currentId === null) {
+      const created = await sb("cotizaciones", {
+        method: "POST",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify({ idcotizacion: idcot, ...header })
+      });
+      currentId = created?.[0]?.idcotizacion ?? idcot;
+    } else {
+      await sb(`cotizaciones?idcotizacion=eq.${encodeURIComponent(currentId)}`, {
+        method: "PATCH",
+        body: JSON.stringify(header)
+      });
+      await sb(`detalles_cotizaciones?idcotizacion=eq.${encodeURIComponent(currentId)}`, {
+        method: "DELETE"
+      });
+    }
+
+    await sb("detalles_cotizaciones", { method: "POST", body: JSON.stringify(items) });
+    cotList = await sb("cotizaciones?select=idcotizacion,idcliente,fecha&order=idcotizacion.desc&limit=500") || [];
+    await loadCotizacion(currentId);
+    showStatus(`Cotización #${currentId} guardada correctamente.`, "ok");
+  } catch (err) {
+    showStatus(err.message, "err");
+  }
+}
+
+$("idcliente").addEventListener("change", fillClienteReadonly);
+$("btnAddRow").addEventListener("click", () => addRow());
+$("btnNueva").addEventListener("click", startNueva);
+$("btnGuardar").addEventListener("click", guardar);
+$("selCotizacion").addEventListener("change", (e) => loadCotizacion(e.target.value));
+
+$("btnSyncCatalog").addEventListener("click", async () => {
+  try {
+    showStatus("Sincronizando catálogo...", "ok");
+    await syncCatalogoBidireccional(true);
+    if (currentId != null) await loadCotizacion(currentId);
+    showStatus(`Catálogo sincronizado (${productos.length} productos).`, "ok");
+  } catch (err) {
+    showStatus(`Error al sincronizar: ${err.message}`, "err");
+  }
+});
+
+$("btnPrev").addEventListener("click", () => {
+  const idx = cotList.findIndex(c => c.idcotizacion === currentId);
+  if (idx >= 0 && idx < cotList.length - 1) loadCotizacion(cotList[idx + 1].idcotizacion);
+});
+$("btnNext").addEventListener("click", () => {
+  const idx = cotList.findIndex(c => c.idcotizacion === currentId);
+  if (idx > 0) loadCotizacion(cotList[idx - 1].idcotizacion);
+});
+$("btnPdf").addEventListener("click", () => {
+  if (currentId == null) return showStatus("Guarda la cotización antes de imprimir.", "err");
+  const tasa = Number($("tasaPdf").value || 1);
+  const url = `./cotizacion-pdf.html?idcotizacion=${encodeURIComponent(currentId)}&tasa=${encodeURIComponent(tasa)}`;
+  window.open(url, "_blank");
+});
+
+(async () => {
+  try {
+    await loadCatalogs();
+    const qs = new URLSearchParams(location.search).get("idcotizacion");
+    if (qs) await loadCotizacion(qs);
+    else if (cotList.length) await loadCotizacion(cotList[0].idcotizacion);
+    else await startNueva();
+  } catch (err) {
+    showStatus(err.message, "err");
+  }
+})();
+</script>
+</body>
+</html>
