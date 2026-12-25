@@ -262,6 +262,7 @@ const esc = (v) => String(v ?? "")
   .replace(/>/g, "&gt;")
   .replace(/"/g, "&quot;")
   .replace(/'/g, "&#39;");
+  
 function fmtMoney(n) {
   return Number(n || 0).toLocaleString("es-VE", {
     minimumFractionDigits: 2,

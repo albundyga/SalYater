@@ -341,11 +341,11 @@ let currentId = null;
 const $ = (id) => document.getElementById(id);
 
 const esc = (v) => String(v ?? "")
-  .replace(/&/g, "&")
-  .replace(/</g, "<")
-  .replace(/>/g, ">")
-  .replace(/"/g, """)
-  .replace(/'/g, "'");
+  .replace(/&/g, "&amp;")
+  .replace(/</g, "&lt;")
+  .replace(/>/g, "&gt;")
+  .replace(/"/g, "&quot;")
+  .replace(/'/g, "&#39;");
 
 function fmtMoney(n) {
   return Number(n || 0).toLocaleString("es-VE", {
