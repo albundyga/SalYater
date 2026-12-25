@@ -382,14 +382,44 @@ let cotList = [];
 let currentId = null;
 let pickerSeq = 0;
 
+const collatorEs = new Intl.Collator("es", { sensitivity: "base", numeric: true });
+let sortedProductosCache = [];
+let productoByCode = new Map();
+const cotCache = new Map();
+
 const $ = (id) => document.getElementById(id);
 
 const esc = (v) => String(v ?? "")
-  .replace(/&/g, "&amp;")
-  .replace(/</g, "&lt;")
-  .replace(/>/g, "&gt;")
-  .replace(/"/g, "&quot;")
-  .replace(/'/g, "&#39;");
+  .replace(/&/g, "&")
+  .replace(/</g, "<")
+  .replace(/>/g, ">")
+  .replace(/"/g, """)
+  .replace(/'/g, "'");
+
+const normFast = (s) => String(s || "")
+  .normalize("NFD")
+  .replace(/[\u0300-\u036f]/g, "")
+  .toLowerCase();
+
+function rebuildSortedProductosCache() {
+  productoByCode = new Map();
+  sortedProductosCache = productos
+    .map((p) => {
+      const entry = {
+        ...p,
+        _label: String(p.nombreproducto || p.codigo || "").trim(),
+        _normName: normFast(p.nombreproducto),
+        _normCode: normFast(p.codigo),
+        _normBrand: normFast(p.marca)
+      };
+      if (p?.codigo) productoByCode.set(p.codigo, entry);
+      return entry;
+    })
+    .sort((a, b) => {
+      const cmp = collatorEs.compare(a._label, b._label);
+      return cmp !== 0 ? cmp : collatorEs.compare(String(a.codigo || ""), String(b.codigo || ""));
+    });
+}
 
 function fmtMoney(n) {
   return Number(n || 0).toLocaleString("es-VE", {
@@ -500,6 +530,7 @@ function markProductoDirty(prod) {
   if (idx >= 0) productos[idx] = { ...productos[idx], ...map[prod.codigo] };
   else productos.push(map[prod.codigo]);
   saveCache(productos);
+  rebuildSortedProductosCache();
 }
 
 async function fetchAllProductos() {
@@ -536,6 +567,7 @@ async function syncCatalogoBidireccional(forcePull = false) {
   } else {
     productos = cached.data;
   }
+  rebuildSortedProductosCache();
   updateSyncBadge();
   return productos;
 }
@@ -562,13 +594,8 @@ function fillClienteReadonly() {
 }
 
 function getSortedProductos() {
-  return [...productos].sort((a, b) => {
-    const na = String(a.nombreproducto || a.codigo || "").trim();
-    const nb = String(b.nombreproducto || b.codigo || "").trim();
-    const cmp = na.localeCompare(nb, "es", { sensitivity: "base", numeric: true });
-    if (cmp !== 0) return cmp;
-    return String(a.codigo || "").localeCompare(String(b.codigo || ""), "es", { sensitivity: "base", numeric: true });
-  });
+  if (!sortedProductosCache.length && productos.length) rebuildSortedProductosCache();
+  return sortedProductosCache;
 }
 
 function positionMenu(input, menu) {
@@ -597,16 +624,12 @@ function mountProductPicker(tr, initialCode = "") {
   document.body.appendChild(menu);
 
   let closingTimer = null;
+  let inputTimer = null;
   let userTyped = false;
-
-  const norm = (s) => String(s || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
 
   const syncLabelFromCode = (code) => {
     if (!code) { input.value = ""; return; }
-    const p = productos.find(x => x.codigo === code);
+    const p = productoByCode.get(code) || productos.find(x => x.codigo === code);
     input.value = p ? (p.nombreproducto || p.codigo) : `${code} (sin catálogo)`;
   };
 
@@ -625,7 +648,7 @@ function mountProductPicker(tr, initialCode = "") {
   const renderList = (query = "", mode = "filter") => {
     const sorted = getSortedProductos();
     const currentCode = hidden.value;
-    const q = norm(query).trim();
+    const q = normFast(query).trim();
 
     let list = sorted;
     let scrollTargetCode = currentCode;
@@ -634,11 +657,8 @@ function mountProductPicker(tr, initialCode = "") {
       const starts = [];
       const contains = [];
       for (const p of sorted) {
-        const name = norm(p.nombreproducto);
-        const code = norm(p.codigo);
-        const brand = norm(p.marca);
-        if (name.startsWith(q) || code.startsWith(q)) starts.push(p);
-        else if (name.includes(q) || code.includes(q) || brand.includes(q)) contains.push(p);
+        if (p._normName.startsWith(q) || p._normCode.startsWith(q)) starts.push(p);
+        else if (p._normName.includes(q) || p._normCode.includes(q) || p._normBrand.includes(q)) contains.push(p);
       }
       list = [...starts, ...contains];
       scrollTargetCode = list[0]?.codigo ?? "";
@@ -656,7 +676,7 @@ function mountProductPicker(tr, initialCode = "") {
 
     const rows = list.slice(0, 180).map(p => buildOptHtml(p, p.codigo === currentCode, false));
 
-    if (currentCode && !sorted.some(p => p.codigo === currentCode)) {
+    if (currentCode && !productoByCode.has(currentCode)) {
       rows.unshift(buildOptHtml(currentCode, true, true));
     }
 
@@ -682,7 +702,7 @@ function mountProductPicker(tr, initialCode = "") {
     hidden.value = code;
     userTyped = false;
     syncLabelFromCode(code);
-    const p = productos.find(x => x.codigo === code);
+    const p = productoByCode.get(code) || productos.find(x => x.codigo === code);
     tr.querySelector(".it-marca").textContent = p?.marca ?? "";
     const priceInp = tr.querySelector(".it-precio");
     if (p && p.preciounidad != null && Number(priceInp.value) === 0) {
@@ -710,7 +730,8 @@ function mountProductPicker(tr, initialCode = "") {
 
   input.addEventListener("input", () => {
     userTyped = true;
-    openMenu("filter");
+    clearTimeout(inputTimer);
+    inputTimer = setTimeout(() => openMenu("filter"), 60);
   });
 
   input.addEventListener("blur", () => {
@@ -739,6 +760,7 @@ function mountProductPicker(tr, initialCode = "") {
     refresh: () => syncLabelFromCode(hidden.value),
     destroy: () => {
       clearTimeout(closingTimer);
+      clearTimeout(inputTimer);
       menu.remove();
     }
   };
@@ -754,7 +776,7 @@ function clearRows() {
 function addRow(item = {}) {
   const tr = document.createElement("tr");
   const code = item.codigo ?? "";
-  const prod = productos.find(p => p.codigo === code);
+  const prod = productoByCode.get(code) || productos.find(p => p.codigo === code);
   const cant = Number(item.cantidad ?? 1);
   const dcto = Number(item.descuento ?? 0);
   const precio = Number(item.precioventa ?? prod?.preciounidad ?? 0);
@@ -781,7 +803,7 @@ function addRow(item = {}) {
   tr.querySelector(".it-edit-cache").addEventListener("click", () => {
     const codigo = tr.querySelector(".it-codigo").value;
     if (!codigo) return showStatus("Selecciona un producto primero.", "err");
-    const actual = productos.find(p => p.codigo === codigo) || { codigo };
+    const actual = productoByCode.get(codigo) || productos.find(p => p.codigo === codigo) || { codigo };
     const nuevoNombre = prompt("Nombre del producto:", actual.nombreproducto ?? "");
     if (nuevoNombre === null) return;
     const nuevaMarca = prompt("Marca:", actual.marca ?? tr.querySelector(".it-marca").textContent ?? "");
@@ -844,6 +866,8 @@ async function loadCatalogs() {
   condicionesPago = conds || [];
   tiemposEntrega = tEntregas || [];
 
+  rebuildSortedProductosCache();
+
   $("idcliente").innerHTML = ['<option value="">-- Seleccionar cliente --</option>']
     .concat(clientes.map(c => `<option value="${esc(c.idcliente)}">${esc(c.nombrecompania)} (${esc(c.idcliente)})</option>`))
     .join("");
@@ -858,11 +882,7 @@ async function loadCatalogs() {
   updateSyncBadge();
 }
 
-async function loadCotizacion(id) {
-  clearStatus();
-  const rows = await sb(`cotizaciones?idcotizacion=eq.${encodeURIComponent(id)}&select=*`);
-  if (!rows || !rows.length) return showStatus(`No se encontró la cotización #${id}`, "err");
-  const c = rows[0];
+function applyCotizacionData(c, dets) {
   currentId = c.idcotizacion;
   $("idcotizacion").value = c.idcotizacion;
   $("idcotizacion").readOnly = true;
@@ -874,11 +894,26 @@ async function loadCotizacion(id) {
   $("observaciones").value = c.observaciones ?? "";
   fillClienteReadonly();
 
-  const dets = await sb(`detalles_cotizaciones?idcotizacion=eq.${encodeURIComponent(id)}&select=*&order=codigo.asc`);
   clearRows();
   if (dets && dets.length) dets.forEach(d => addRow(d));
   else addRow();
   renderCotSelect();
+}
+
+async function loadCotizacion(id, forceRefresh = false) {
+  clearStatus();
+  const key = String(id);
+  if (!forceRefresh && cotCache.has(key)) {
+    const cached = cotCache.get(key);
+    applyCotizacionData(cached.header, cached.dets);
+    return;
+  }
+  const rows = await sb(`cotizaciones?idcotizacion=eq.${encodeURIComponent(id)}&select=*`);
+  if (!rows || !rows.length) return showStatus(`No se encontró la cotización #${id}`, "err");
+  const c = rows[0];
+  const dets = await sb(`detalles_cotizaciones?idcotizacion=eq.${encodeURIComponent(id)}&select=*&order=codigo.asc`) || [];
+  cotCache.set(key, { header: c, dets });
+  applyCotizacionData(c, dets);
 }
 
 async function startNueva() {
@@ -955,8 +990,9 @@ async function guardar() {
     }
 
     await sb("detalles_cotizaciones", { method: "POST", body: JSON.stringify(items) });
+    cotCache.delete(String(currentId));
     cotList = await sb("cotizaciones?select=idcotizacion,idcliente,fecha&order=idcotizacion.desc&limit=500") || [];
-    await loadCotizacion(currentId);
+    await loadCotizacion(currentId, true);
     showStatus(`Cotización #${currentId} guardada correctamente.`, "ok");
   } catch (err) {
     showStatus(err.message, "err");
@@ -973,7 +1009,7 @@ $("btnSyncCatalog").addEventListener("click", async () => {
   try {
     showStatus("Sincronizando catálogo...", "ok");
     await syncCatalogoBidireccional(true);
-    if (currentId != null) await loadCotizacion(currentId);
+    if (currentId != null) await loadCotizacion(currentId, true);
     showStatus(`Catálogo sincronizado (${productos.length} productos).`, "ok");
   } catch (err) {
     showStatus(`Error al sincronizar: ${err.message}`, "err");
@@ -1017,3 +1053,4 @@ window.addEventListener("scroll", () => {
 </script>
 </body>
 </html>
+```[cite: 11]
