@@ -390,11 +390,11 @@ const cotCache = new Map();
 const $ = (id) => document.getElementById(id);
 
 const esc = (v) => String(v ?? "")
-  .replace(/&/g, "&")
-  .replace(/</g, "<")
-  .replace(/>/g, ">")
-  .replace(/"/g, """)
-  .replace(/'/g, "'");
+  .replace(/&/g, "&amp;")
+  .replace(/</g, "&lt;")
+  .replace(/>/g, "&gt;")
+  .replace(/"/g, "&quot;")
+  .replace(/'/g, "&#39;");
 
 const normFast = (s) => String(s || "")
   .normalize("NFD")
