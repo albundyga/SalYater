@@ -496,9 +496,3 @@
     </script>
   </body>
 </html>
-```[cite: 9]
-
-### Qué cambió exactamente
-* Se eliminó el `position: fixed` que en impresión/PDF no terminaba de anclar bien `.terms` y `.footer-bar`[cite: 9].
-* Se fijó `.page` a `279.4mm` de alto con `display: flex; flex-direction: column; overflow: hidden;` y se envolvió el contenido superior en `.page-body` para que `.bottom-stack` (`margin-top: auto`) pegue `.footer-bar` al borde inferior de la hoja Carta[cite: 9].
-* Nota de seguridad para cotizaciones muy largas: al tener `height: 279.4mm` + `overflow: hidden`, si en algún momento una cotización supera el alto disponible de una sola hoja, las filas finales se recortarán en lugar de pasar a una página 2[cite: 9].
