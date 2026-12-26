@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Cotización PDF | SalYater</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 11px;
+      color: #111;
+      background: #e9edf2;
+    }
+    .toolbar {
+      max-width: 820px;
+      margin: 12px auto 0;
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      padding: 0 8px;
+    }
+    .toolbar button {
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 6px;
+      border: 1px solid #0f4c81;
+      background: #0f4c81;
+      color: #fff;
+      cursor: pointer;
+    }
+    .page {
+      width: 215.9mm;
+      min-height: 279.4mm;
+      margin: 10px auto 24px;
+      background: #fff;
+      padding: 12mm 14mm;
+      box-shadow: 0 4px 16px rgba(0,0,0,.12);
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 2px solid #0f4c81;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+    }
+    .brand h1 { margin: 0; font-size: 18px; color: #0f4c81; }
+    .brand .rif { font-weight: 700; font-size: 12px; margin-top: 2px; }
+    .brand .slogan { font-style: italic; color: #444; font-size: 11px; }
+    .doc-box { text-align: right; }
+    .doc-box .title { font-size: 16px; font-weight: 700; color: #0f4c81; }
+    .doc-box .date { margin-top: 4px; font-size: 11px; }
+
+    .client-grid {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 10px;
+    }
+    .client-grid td {
+      border: 1px solid #9aa5b1;
+      padding: 4px 6px;
+    }
+    .lbl { font-weight: 700; background: #f2f5f8; width: 14%; }
+
+    table.items {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 10px;
+    }
+    table.items th, table.items td {
+      border: 1px solid #9aa5b1;
+      padding: 5px 6px;
+      vertical-align: top;
+    }
+    table.items th {
+      background: #0f4c81;
+      color: #fff;
+      font-size: 10.5px;
+      text-align: center;
+    }
+    .num { text-align: right; white-space: nowrap; }
+    .ctr { text-align: center; }
+
+    .mid-row {
+      display: flex;
+      gap: 12px;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 10px;
+    }
+    .cond-box { flex: 1; }
+    .cond-box table { width: 100%; border-collapse: collapse; }
+    .cond-box td { border: 1px solid #9aa5b1; padding: 4px 6px; }
+    .totals-box { width: 220px; }
+    .totals-box table { width: 100%; border-collapse: collapse; }
+    .totals-box td { border: 1px solid #9aa5b1; padding: 5px 8px; }
+    .totals-box tr.grand td {
+      font-weight: 700;
+      font-size: 12.5px;
+      background: #f0f5fb;
+    }
+
+    .banks {
+      border: 1px solid #9aa5b1;
+      padding: 6px 8px;
+      background: #f8fafc;
+      margin-bottom: 8px;
+      font-size: 10.5px;
+    }
+    .terms { font-size: 8.8px; line-height: 1.32; color: #222; }
+    .terms ol { margin: 4px 0 0 14px; padding: 0; }
+    .terms li { margin-bottom: 2px; }
+    .footer-bar {
+      margin-top: 10px;
+      padding-top: 6px;
+      border-top: 1px solid #0f4c81;
+      text-align: center;
+      font-size: 10px;
+      color: #333;
+    }
+    .err { max-width: 820px; margin: 20px auto; padding: 12px; background: #fef3f2; color: #b42318; border: 1px solid #fecdca; }
+
+    @media print {
+      body { background: #fff; }
+      .toolbar { display: none; }
+      .page { margin: 0; box-shadow: none; width: auto; min-height: auto; padding: 8mm 10mm; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <button onclick="window.print()">Imprimir / Guardar PDF</button>
+  </div>
+  <div id="app"></div>
+
+<script type="module">
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./js/config.js";
+
+const esc = (v) => String(v ?? "")
+  .replace(/&/g, "&")
+  .replace(/</g, "<")
+  .replace(/>/g, ">")
+  .replace(/"/g, "\"");
+
+function fmtMoney(n) {
+  return Number(n || 0).toLocaleString("es-VE", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+}
+
+function fmtDate(iso) {
+  if (!iso) return "";
+  const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : String(iso);
+}
+
+async function run() {
+  const qs = new URLSearchParams(location.search);
+  const id = qs.get("idcotizacion");
+  const tasaRaw = Number(qs.get("tasa") || 1);
+  const tasa = tasaRaw > 0 ? tasaRaw : 1;
+
+  if (!id) {
+    document.getElementById("app").innerHTML = `<div class="err">Falta el parámetro <b>idcotizacion</b>.</div>`;
+    return;
+  }
+
+  const res = await fetch(
+    `${SUPABASE_URL}/rest/v1/vista_cotizacion_impresion?idcotizacion=eq.${encodeURIComponent(id)}&select=*&order=codigo.asc`,
+    {
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`
+      }
+    }
+  );
+  if (!res.ok) {
+    document.getElementById("app").innerHTML = `<div class="err">Error HTTP ${res.status} al consultar Supabase.</div>`;
+    return;
+  }
+  const rows = await res.json();
+  if (!rows || !rows.length) {
+    document.getElementById("app").innerHTML = `<div class="err">No se encontró la cotización #${esc(id)}.</div>`;
+    return;
+  }
+
+  const h = rows[0];
+  let subtotal = 0;
+  let ivaTotal = 0;
+
+  const itemRows = rows.map(r => {
+    const cant = Number(r.cantidad || 0);
+    const dcto = Number(r.descuento || 0);
+    const precio = Number(r.precioventa || 0) * tasa;
+    const fracIva = Number(r.fraccioniva ?? 0.16);
+    const monto = cant * precio * (1 - dcto / 100);
+    subtotal += monto;
+    ivaTotal += monto * fracIva;
+    return `
+      <tr>
+        <td>${esc(r.nombreproducto || r.codigo)}</td>
+        <td class="ctr">${esc(r.marca || "")}</td>
+        <td class="ctr">${cant}</td>
+        <td class="ctr">${dcto}%</td>
+        <td class="num">${fmtMoney(precio)}</td>
+        <td class="num">${fmtMoney(monto)}</td>
+      </tr>
+    `;
+  }).join("");
+
+  const total = subtotal + ivaTotal;
+  document.title = `Cotizacion_${h.idcotizacion}`;
+
+  document.getElementById("app").innerHTML = `
+    <div class="page">
+      <div class="header">
+        <div class="brand">
+          <h1>INVERSIONES SAL-YATER, C.A.</h1>
+          <div class="rif">J-41043158-0</div>
+          <div class="slogan">La Solución a Sus Necesidades</div>
+        </div>
+        <div class="doc-box">
+          <div class="title">COTIZACIÓN N° ${esc(h.idcotizacion)}</div>
+          <div class="date"><strong>Fecha:</strong> ${esc(fmtDate(h.fecha) || "N/D")}</div>
+        </div>
+      </div>
+
+      <table class="client-grid">
+        <tr>
+          <td class="lbl">Señores:</td>
+          <td colspan="3"><strong>${esc(h.cliente_nombre || "")}</strong></td>
+        </tr>
+        <tr>
+          <td class="lbl">Dirección:</td>
+          <td colspan="3">${esc(h.cliente_direccion || "")}</td>
+        </tr>
+        <tr>
+          <td class="lbl">Ciudad:</td>
+          <td style="width:36%">${esc(h.cliente_ciudad || "")}</td>
+          <td class="lbl">RIF:</td>
+          <td style="width:36%">${esc(h.cliente_rif || "")}</td>
+        </tr>
+        <tr>
+          <td class="lbl">Teléfono:</td>
+          <td>${esc(h.cliente_telefono || "")}</td>
+          <td class="lbl">Atención:</td>
+          <td></td>
+        </tr>
+      </table>
+
+      <table class="items">
+        <thead>
+          <tr>
+            <th style="width:45%">Descripción</th>
+            <th style="width:15%">Marca</th>
+            <th style="width:7%">Cant</th>
+            <th style="width:7%">Dcto</th>
+            <th style="width:13%">Precio Unidad</th>
+            <th style="width:13%">Monto</th>
+          </tr>
+        </thead>
+        <tbody>${itemRows}</tbody>
+      </table>
+
+      <div class="mid-row">
+        <div class="cond-box">
+          <table>
+            <tr><td class="lbl" style="width:34%">Forma de Pago:</td><td>${esc(h.condiciones || "")}</td></tr>
+            <tr><td class="lbl">Tiempo de Entrega:</td><td>${esc(h.tiempoentrega || "")}</td></tr>
+            <tr><td class="lbl">Observaciones:</td><td>${esc(h.observaciones || "")}</td></tr>
+            <tr><td class="lbl">Elaborado por:</td><td>${esc(h.empleado_nombre || "")}</td></tr>
+          </table>
+        </div>
+        <div class="totals-box">
+          <table>
+            <tr><td><strong>Subtotal</strong></td><td class="num">${fmtMoney(subtotal)}</td></tr>
+            <tr><td><strong>I.V.A.</strong></td><td class="num">${fmtMoney(ivaTotal)}</td></tr>
+            <tr class="grand"><td>TOTAL</td><td class="num">${fmtMoney(total)}</td></tr>
+          </table>
+        </div>
+      </div>
+
+      <div class="banks">
+        <strong>DEPÓSITOS / TRANSFERENCIA EN CUENTA CORRIENTE:</strong><br/>
+        Provincial: 0108-0096-07-0100157008  |  Venezuela: 0102-0117-95-0000483012
+      </div>
+
+      <div class="terms">
+        <strong>Condiciones:</strong>
+        <ol>
+          <li>Los precios indicados en esta oferta son válidos hasta la fecha de vencimiento del presente documento.</li>
+          <li>Las Órdenes de Compra (ODC) recibidas serán consideradas firmes al momento de cumplir con la Forma de pago mencionada en la cotización.</li>
+          <li>Las ODC deben hacer mención expresa del número y fecha de la cotización, dirección exacta de entrega y forma de despacho o envío.</li>
+          <li>Si los pagos por concepto de abonos son recibidos extemporáneamente y existen variaciones en precios, el comprador se compromete a pagar las diferencias antes del procesamiento; caso contrario se reembolsará descontando un 1% por gastos administrativos.</li>
+          <li>BAJO NINGÚN CONCEPTO SE EMITIRÁN FACTURAS COMERCIALES PARA LA TRAMITACIÓN DE ADELANTOS O PAGOS ANTICIPADOS. Dicho documento será emitido únicamente al recibir el abono o adelanto correspondiente.</li>
+          <li>Los tiempos de entrega son estimados al momento de emitir la cotización y pueden variar dependiendo de la existencia en almacenes o fabricantes.</li>
+          <li>Productos cotizados "Contra Entrega" ameritan el intercambio del bien o servicio por el instrumento de pago al momento de la entrega; en caso contrario se aplicará 1,5% por gastos de financiamiento y 0,5% adicional por cada día hábil transcurrido.</li>
+          <li>Con la emisión de la Orden de compra y el pago, el comprador acepta los términos de la presente cotización.</li>
+        </ol>
+      </div>
+
+      <div class="footer-bar">
+        Av. Las Delicias #29, Maracay Edo. Aragua.  |  (0243)-241.78.24  |  Inv.salyater@gmail.com
+      </div>
+    </div>
+  `;
+}
+
+run();
+</script>
+</body>
+</html>

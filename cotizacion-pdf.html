@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Cotización PDF | SalYater</title>
   <style>
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     body {
       margin: 0;
       font-family: Arial, Helvetica, sans-serif;
@@ -42,15 +42,30 @@
     .header {
       display: flex;
       justify-content: space-between;
-      align-items: flex-start;
+      align-items: center;
+      gap: 14px;
       border-bottom: 2px solid #0f4c81;
       padding-bottom: 8px;
       margin-bottom: 10px;
     }
-    .brand h1 { margin: 0; font-size: 18px; color: #0f4c81; }
-    .brand .rif { font-weight: 700; font-size: 12px; margin-top: 2px; }
-    .brand .slogan { font-style: italic; color: #444; font-size: 11px; }
-    .doc-box { text-align: right; }
+    .brand {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .brand-banner {
+      display: block;
+      width: 100%;
+      max-width: 540px;
+      height: auto;
+      max-height: 82px;
+      object-fit: contain;
+      object-position: left center;
+    }
+    .brand-fallback { display: none; }
+    .brand-fallback h1 { margin: 0; font-size: 18px; color: #0f4c81; }
+    .brand-fallback .rif { font-weight: 700; font-size: 12px; margin-top: 2px; }
+    .brand-fallback .slogan { font-style: italic; color: #444; font-size: 11px; }
+    .doc-box { text-align: right; white-space: nowrap; }
     .doc-box .title { font-size: 16px; font-weight: 700; color: #0f4c81; }
     .doc-box .date { margin-top: 4px; font-size: 11px; }
 
@@ -140,10 +155,11 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./js/config.js";
 
 const esc = (v) => String(v ?? "")
-  .replace(/&/g, "&")
-  .replace(/</g, "<")
-  .replace(/>/g, ">")
-  .replace(/"/g, "\"");
+  .replace(/&/g, "&amp;")
+  .replace(/</g, "&lt;")
+  .replace(/>/g, "&gt;")
+  .replace(/"/g, "&quot;")
+  .replace(/'/g, "&#39;");
 
 function fmtMoney(n) {
   return Number(n || 0).toLocaleString("es-VE", {
@@ -219,9 +235,17 @@ async function run() {
     <div class="page">
       <div class="header">
         <div class="brand">
-          <h1>INVERSIONES SAL-YATER, C.A.</h1>
-          <div class="rif">J-41043158-0</div>
-          <div class="slogan">La Solución a Sus Necesidades</div>
+          <img
+            class="brand-banner"
+            src="./Encabezado%20Plano.png"
+            alt="INVERSIONES SAL-YATER, C.A. - J-41043158-0"
+            onerror="this.style.display='none'; this.nextElementSibling.style.display='block';"
+          />
+          <div class="brand-fallback">
+            <h1>INVERSIONES SAL-YATER, C.A.</h1>
+            <div class="rif">J-41043158-0</div>
+            <div class="slogan">La Solución a Sus Necesidades</div>
+          </div>
         </div>
         <div class="doc-box">
           <div class="title">COTIZACIÓN N° ${esc(h.idcotizacion)}</div>
@@ -314,3 +338,6 @@ run();
 </script>
 </body>
 </html>
+```[cite: 10, 11]
+
+Un detalle operativo: en GitHub Pages y servidores Linux los nombres de archivo distinguen mayúsculas y minúsculas, así que asegúrate de subir el archivo exactamente como `Encabezado Plano.png` (o renombrarlo a `encabezado-plano.png` y actualizar `src` para evitar problemas con espacios en URLs)[cite: 10, 11].
