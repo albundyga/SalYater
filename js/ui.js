@@ -13,22 +13,6 @@ import { mapPedidoRows } from "./mapper.js";
 import { applyCalibrationToDOM } from "./calibracion.js";
 import { renderBloque1, renderBloque2, renderBloque3, renderCalibrationTable } from "./render.js";
 
-export function esc(v) {
-  return String(v ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-export function fmtMoney(n) {
-  return Number(n || 0).toLocaleString("es-VE", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
-}
-
 let currentPrinter = DEFAULT_PRINTER;
 let calibrationRows = [];
 let pedidoIds = [];

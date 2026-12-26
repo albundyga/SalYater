@@ -152,7 +152,8 @@
 
   <script type="module">
     import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./js/config.js";
-
+    import { esc, fmtMoney } from "./js/format.js";
+    
     const headers = {
       apikey: SUPABASE_ANON_KEY,
       Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
@@ -177,11 +178,7 @@
     const $ = (id) => document.getElementById(id);
     const normCode = (v) => String(v ?? "").trim().toUpperCase();
     const fmt = (n) => Number(n || 0).toLocaleString("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const escapeHtml = (v) => String(v ?? "")
-      .replace(/&/g, "&")
-      .replace(/</g, "<")
-      .replace(/>/g, ">")
-      .replace(/"/g, "\"");
+    
 
     let clientesMap = new Map();
     let productosList = [];
@@ -272,13 +269,13 @@
       const fallbackLabel = fallbackNames.get(targetCode) || item.nombreproducto || targetCode;
 
       const extraOpt = targetCode && !existsInCatalog
-        ? `<option value="${escapeHtml(item.codigo)}" selected>${escapeHtml(fallbackLabel)}</option>`
+        ? `<option value="${esc(item.codigo)}" selected>${esc(fallbackLabel)}</option>`
         : "";
 
       const options = extraOpt + productosList.map((p) => {
         const pCode = normCode(p.codigo);
         const sel = existsInCatalog && pCode === targetCode ? "selected" : "";
-        return `<option value="${escapeHtml(p.codigo)}" ${sel}>${escapeHtml(p.nombreproducto)}</option>`;
+        return `<option value="${esc(p.codigo)}" ${sel}>${esc(p.nombreproducto)}</option>`;
       }).join("");
 
       const initialCode = existsInCatalog ? targetCode : normCode(productosList[0]?.codigo);
@@ -333,11 +330,11 @@
       productosMap = new Map(productosList.map((p) => [normCode(p.codigo), p]));
 
       $("idcliente").innerHTML = clientes.map((c) =>
-        `<option value="${escapeHtml(c.idcliente)}">${escapeHtml(c.nombrecompania)} (${escapeHtml(c.idcliente)})</option>`
+        `<option value="${esc(c.idcliente)}">${esc(c.nombrecompania)} (${esc(c.idcliente)})</option>`
       ).join("");
 
       $("idempleado").innerHTML = empleados.map((e) =>
-        `<option value="${escapeHtml(e.idempleado)}">${escapeHtml(e.nombre)}</option>`
+        `<option value="${esc(e.idempleado)}">${esc(e.nombre)}</option>`
       ).join("");
 
       syncClienteInfo();
@@ -347,7 +344,7 @@
       const rows = await sb("pedidos?select=idpedido,factura&order=idpedido.desc&limit=300");
       pedidoIds = (rows || []).map((r) => String(r.idpedido));
       $("pedidoSelect").innerHTML = (rows || []).map((r) =>
-        `<option value="${escapeHtml(r.idpedido)}">#${escapeHtml(r.idpedido)}${r.factura ? ` (Fac ${escapeHtml(r.factura)})` : ""}</option>`
+        `<option value="${esc(r.idpedido)}">#${esc(r.idpedido)}${r.factura ? ` (Fac ${esc(r.factura)})` : ""}</option>`
       ).join("");
       if (selectId) $("pedidoSelect").value = String(selectId);
       updateNavButtons();
