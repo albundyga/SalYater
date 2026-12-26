@@ -585,6 +585,23 @@ function fillSelectOptions(selectId, list, currentValue = "", placeholder = "-- 
   sel.innerHTML = opts.join("");
 }
 
+function renderEmpleadosSelect(currentEmpId = "") {
+  const sel = $("idempleado");
+  const curStr = currentEmpId == null ? "" : String(currentEmpId);
+  const ids = empleados.map(e => String(e.idempleado));
+  const opts = ['<option value="">-- Seleccionar --</option>']
+    .concat(empleados.map(e => {
+      const label = [e.nombre, e.apellidos].filter(Boolean).join(" ");
+      const selected = String(e.idempleado) === curStr ? "selected" : "";
+      return `<option value="${e.idempleado}" ${selected}>${esc(label)}</option>`;
+    }));
+  if (curStr && !ids.includes(curStr)) {
+    opts.push(`<option value="${esc(curStr)}" selected>Empleado #${esc(curStr)} (histórico)</option>`);
+  }
+  sel.innerHTML = opts.join("");
+  if (curStr) sel.value = curStr;
+}
+
 function fillClienteReadonly() {
   const c = clientes.find(x => x.idcliente === $("idcliente").value);
   $("cliRif").value = c?.rif ?? "";
@@ -853,7 +870,7 @@ function renderCotSelect() {
 async function loadCatalogs() {
   const [cls, emps, prods, cots, conds, tEntregas] = await Promise.all([
     sb("clientes?select=idcliente,nombrecompania,rif,telefono,direccion,ciudad&order=nombrecompania.asc"),
-    sb("empleados?select=idempleado,nombre,apellidos&order=nombre.asc"),
+    sb("empleados_activos?select=idempleado,nombre,apellidos&order=nombre.asc"),
     syncCatalogoBidireccional(false),
     sb("cotizaciones?select=idcotizacion,idcliente,fecha&order=idcotizacion.desc&limit=500"),
     sb("condiciones_pago?select=idkey&order=idkey.asc"),
@@ -872,9 +889,7 @@ async function loadCatalogs() {
     .concat(clientes.map(c => `<option value="${esc(c.idcliente)}">${esc(c.nombrecompania)} (${esc(c.idcliente)})</option>`))
     .join("");
 
-  $("idempleado").innerHTML = ['<option value="">-- Seleccionar --</option>']
-    .concat(empleados.map(e => `<option value="${e.idempleado}">${esc([e.nombre, e.apellidos].filter(Boolean).join(" "))}</option>`))
-    .join("");
+  renderEmpleadosSelect("");
 
   fillSelectOptions("condiciones", condicionesPago, "", "-- Seleccionar --");
   fillSelectOptions("tiempoentrega", tiemposEntrega, "", "-- Seleccionar --");
@@ -888,7 +903,7 @@ function applyCotizacionData(c, dets) {
   $("idcotizacion").readOnly = true;
   $("fecha").value = toDisplayDate(c.fecha) || todayDmy();
   $("idcliente").value = c.idcliente ?? "";
-  $("idempleado").value = c.idempleado ?? "";
+  renderEmpleadosSelect(c.idempleado ?? "");
   fillSelectOptions("condiciones", condicionesPago, c.condiciones ?? "", "-- Seleccionar --");
   fillSelectOptions("tiempoentrega", tiemposEntrega, c.tiempoentrega ?? "", "-- Seleccionar --");
   $("observaciones").value = c.observaciones ?? "";
@@ -924,7 +939,7 @@ async function startNueva() {
   $("idcotizacion").readOnly = false;
   $("fecha").value = todayDmy();
   $("idcliente").value = "";
-  $("idempleado").value = "";
+  renderEmpleadosSelect("");
   fillSelectOptions("condiciones", condicionesPago, "Adelantado 100% Orden de Compra", "-- Seleccionar --");
   fillSelectOptions("tiempoentrega", tiemposEntrega, "8 dias", "-- Seleccionar --");
   $("observaciones").value = "";
@@ -1053,4 +1068,4 @@ window.addEventListener("scroll", () => {
 </script>
 </body>
 </html>
-```[cite: 11]
+```[cite: 8]
