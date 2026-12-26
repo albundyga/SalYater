@@ -26,18 +26,19 @@ export function resolveCotizacionId(query, cotizaciones) {
 }
 
 export function initCotPicker({
-  cotizaciones,
+  cotizaciones = [],
   onSelectCotizacion,
-  inputId = "cotSearchInput",
+  inputId = "selCotizacion",
   listId = "cotOptionsList"
 }) {
   const input = document.getElementById(inputId);
   if (!input) return null;
 
-  populateCotDatalist(cotizaciones, listId);
+  let list = cotizaciones;
+  populateCotDatalist(list, listId);
 
   const handleGo = () => {
-    const id = resolveCotizacionId(input.value, cotizaciones);
+    const id = resolveCotizacionId(input.value, list);
     if (id != null) onSelectCotizacion(id);
   };
 
@@ -51,6 +52,10 @@ export function initCotPicker({
   input.addEventListener("change", handleGo);
 
   return {
+    setItems(nextCotizaciones) {
+      list = nextCotizaciones || [];
+      populateCotDatalist(list, listId);
+    },
     sync(cotizacionActual) {
       if (!cotizacionActual) return;
       input.value = formatCotLabel(cotizacionActual);
