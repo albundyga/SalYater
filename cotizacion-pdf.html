@@ -181,18 +181,12 @@
         text-align: center;
       }
 
-      .bottom-stack {
-        margin-top: auto;
-        display: flex;
-        flex-direction: column;
-        gap: 7px;
-      }
-
       .mid-row {
         display: flex;
         gap: var(--row-gap);
         justify-content: space-between;
         align-items: stretch;
+        margin-bottom: 8px;
       }
 
       .cond-box {
@@ -275,6 +269,14 @@
         padding: 5px 8px;
         background: var(--surface);
         font-size: 10px;
+        margin-bottom: 8px;
+      }
+
+      .bottom-fixed {
+        margin-top: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
       }
 
       .terms {
@@ -439,9 +441,7 @@
                 </thead>
                 <tbody>${itemRows}</tbody>
               </table>
-            </div>
 
-            <div class="bottom-stack">
               <div class="mid-row">
                 <div class="cond-box">
                   <table>
@@ -471,7 +471,9 @@
               </div>
 
               <div class="banks"><strong>DEPÓSITOS / TRANSFERENCIA EN CUENTA CORRIENTE:</strong><br/>Provincial: 0108-0096-07-0100157008  |  Venezuela: 0102-0117-95-0000483012</div>
+            </div>
 
+            <div class="bottom-fixed">
               <div class="terms">
                 <strong>Condiciones:</strong>
                 <ol>
