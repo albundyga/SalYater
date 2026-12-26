@@ -358,30 +358,35 @@
         `;
       }
 
-      function buildBottomFixedHTML(pageNum, totalPages) {
+      function buildTermsHTML() {
+        return `
+          <div class="terms">
+            <strong>Condiciones:</strong>
+            <ol>
+              <li>Los precios indicados en esta oferta son válidos hasta la fecha de vencimiento del presente documento.</li>
+              <li>Las Órdenes de Compra (ODC) recibidas serán consideradas firmes al momento de cumplir con la Forma de pago mencionada en la cotización.</li>
+              <li>Las ODC deben hacer mención expresa del número y fecha de la cotización, dirección exacta de entrega y forma de despacho o envío.</li>
+              <li>Si los pagos por concepto de abonos son recibidos extemporáneamente y existen variaciones en precios, el comprador se compromete a pagar las diferencias antes del procesamiento; caso contrario se reembolsará descontando un 1% por gastos administrativos.</li>
+              <li>BAJO NINGÚN CONCEPTO SE EMITIRÁN FACTURAS COMERCIALES PARA LA TRAMITACIÓN DE ADELANTOS O PAGOS ANTICIPADOS. Dicho documento será emitido únicamente al recibir el abono o adelanto correspondiente.</li>
+              <li>Los tiempos de entrega son estimados al momento de emitir la cotización y pueden variar dependiendo de la existencia en almacenes o fabricantes.</li>
+              <li>Productos cotizados "Contra Entrega" ameritan el intercambio del bien o servicio por el instrumento de pago al momento de la entrega; en caso contrario se aplicará 1,5% por gastos de financiamiento y 0,5% adicional por cada día hábil transcurrido.</li>
+              <li>Con la emisión de la Orden de compra y el pago, el comprador acepta los términos de la presente cotización.</li>
+            </ol>
+          </div>
+        `;
+      }
+
+      function buildBottomFixedHTML(pageNum, totalPages, isLast = false) {
         return `
           <div class="bottom-fixed">
             <div class="page-counter">Página ${pageNum} de ${totalPages}</div>
-            <div class="terms">
-              <strong>Condiciones:</strong>
-              <ol>
-                <li>Los precios indicados en esta oferta son válidos hasta la fecha de vencimiento del presente documento.</li>
-                <li>Las Órdenes de Compra (ODC) recibidas serán consideradas firmes al momento de cumplir con la Forma de pago mencionada en la cotización.</li>
-                <li>Las ODC deben hacer mención expresa del número y fecha de la cotización, dirección exacta de entrega y forma de despacho o envío.</li>
-                <li>Si los pagos por concepto de abonos son recibidos extemporáneamente y existen variaciones en precios, el comprador se compromete a pagar las diferencias antes del procesamiento; caso contrario se reembolsará descontando un 1% por gastos administrativos.</li>
-                <li>BAJO NINGÚN CONCEPTO SE EMITIRÁN FACTURAS COMERCIALES PARA LA TRAMITACIÓN DE ADELANTOS O PAGOS ANTICIPADOS. Dicho documento será emitido únicamente al recibir el abono o adelanto correspondiente.</li>
-                <li>Los tiempos de entrega son estimados al momento de emitir la cotización y pueden variar dependiendo de la existencia en almacenes o fabricantes.</li>
-                <li>Productos cotizados "Contra Entrega" ameritan el intercambio del bien o servicio por el instrumento de pago al momento de la entrega; en caso contrario se aplicará 1,5% por gastos de financiamiento y 0,5% adicional por cada día hábil transcurrido.</li>
-                <li>Con la emisión de la Orden de compra y el pago, el comprador acepta los términos de la presente cotización.</li>
-              </ol>
-            </div>
+            ${isLast ? buildTermsHTML() : ""}
             <div class="footer-bar">Av. Las Delicias #29, Maracay Edo. Aragua.  |  (0243)-241.78.24  |  Inv.salyater@gmail.com</div>
           </div>
         `;
       }
 
       function paginateItems(h, itemEntries, subtotal, ivaTotal, appEl) {
-        // Contenedor temporal fuera de vista para medir alturas reales en mm/px
         const sandbox = document.createElement("div");
         sandbox.style.position = "fixed";
         sandbox.style.left = "-9999px";
@@ -401,13 +406,13 @@
               ${isFirst ? buildClientHTML(h) : ""}
               ${buildItemsTableHTML("")}
             </div>
-            ${buildBottomFixedHTML(1, 1)}
+            ${buildBottomFixedHTML(1, 1, false)}
           `;
           sandbox.appendChild(pageEl);
 
           const tbody = pageEl.querySelector("tbody");
           const bottomFixed = pageEl.querySelector(".bottom-fixed");
-          const safetyGapPx = 28; // ~2 líneas de margen arriba del contador/pie
+          const safetyGapPx = 28;
 
           const batch = [];
           while (cursor < itemEntries.length) {
@@ -415,7 +420,6 @@
             tr.innerHTML = itemEntries[cursor].cellsHtml;
             tbody.appendChild(tr);
 
-            const pageRect = pageEl.getBoundingClientRect();
             const bottomRect = bottomFixed.getBoundingClientRect();
             const tableRect = pageEl.querySelector("table.items").getBoundingClientRect();
 
@@ -431,7 +435,7 @@
           sandbox.removeChild(pageEl);
         }
 
-        // Verificar si el bloque de cierre (mid-row + bancos) cabe en la última página
+        // Comprobar si cierre (mid-row + bancos) + Condiciones caben en la última página
         const lastPage = pagesData[pagesData.length - 1];
         const testEl = document.createElement("div");
         testEl.className = "page";
@@ -442,18 +446,19 @@
             ${buildItemsTableHTML(lastPage.rowsHtml)}
             ${buildClosingHTML(h, subtotal, ivaTotal)}
           </div>
-          ${buildBottomFixedHTML(1, 1)}
+          ${buildBottomFixedHTML(1, 1, true)}
         `;
         sandbox.appendChild(testEl);
 
-        const testPageRect = testEl.getBoundingClientRect();
         const testBottomRect = testEl.querySelector(".bottom-fixed").getBoundingClientRect();
         const testBodyRect = testEl.querySelector(".page-body").getBoundingClientRect();
-        const fitsClosing = testBodyRect.bottom <= testBottomRect.top - 10 && testEl.scrollHeight <= testEl.clientHeight + 2;
+        const fitsClosingWithTerms =
+          testBodyRect.bottom <= testBottomRect.top - 10 &&
+          testEl.scrollHeight <= testEl.clientHeight + 2;
         sandbox.removeChild(testEl);
         appEl.removeChild(sandbox);
 
-        if (fitsClosing) {
+        if (fitsClosingWithTerms) {
           lastPage.attachClosing = true;
         } else {
           pagesData.push({ isFirst: false, rowsHtml: "", attachClosing: true });
@@ -461,17 +466,20 @@
 
         const totalPages = pagesData.length;
         appEl.innerHTML = pagesData
-          .map((p, idx) => `
-            <div class="page">
-              <div class="page-body">
-                ${buildHeaderHTML(h)}
-                ${p.isFirst ? buildClientHTML(h) : ""}
-                ${p.rowsHtml ? buildItemsTableHTML(p.rowsHtml) : ""}
-                ${p.attachClosing ? buildClosingHTML(h, subtotal, ivaTotal) : ""}
+          .map((p, idx) => {
+            const isLast = idx === totalPages - 1;
+            return `
+              <div class="page">
+                <div class="page-body">
+                  ${buildHeaderHTML(h)}
+                  ${p.isFirst ? buildClientHTML(h) : ""}
+                  ${p.rowsHtml ? buildItemsTableHTML(p.rowsHtml) : ""}
+                  ${p.attachClosing ? buildClosingHTML(h, subtotal, ivaTotal) : ""}
+                </div>
+                ${buildBottomFixedHTML(idx + 1, totalPages, isLast)}
               </div>
-              ${buildBottomFixedHTML(idx + 1, totalPages)}
-            </div>
-          `)
+            `;
+          })
           .join("");
       }
 
@@ -533,3 +541,8 @@
     </script>
   </body>
 </html>
+```[cite: 8]
+
+### Qué se ajustó
+* Se extrajo `.terms` a `buildTermsHTML()` y `buildBottomFixedHTML(pageNum, totalPages, isLast)` solo lo inyecta cuando `isLast === true`, evitando que se repita en páginas intermedias[cite: 8].
+* La validación `fitsClosingWithTerms` ahora mide la última página con `buildBottomFixedHTML(1, 1, true)` para que, si el cierre + condiciones no caben tras la última fila, se abra una hoja final limpia con membrete, cierre y condiciones[cite: 8].
