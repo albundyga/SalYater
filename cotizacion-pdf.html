@@ -14,12 +14,19 @@
         --muted: #5c2b2b;
         --totals-w: 220px;
         --row-gap: 10px;
+        --footer-h: 9mm;
+        --terms-bottom: 11mm;
       }
 
       * {
         box-sizing: border-box;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
+      }
+
+      @page {
+        size: letter;
+        margin: 10mm 10mm 12mm 10mm;
       }
 
       body {
@@ -51,11 +58,12 @@
       }
 
       .page {
+        position: relative;
         width: 215.9mm;
         min-height: 279.4mm;
         margin: 10px auto 24px;
         background: #fff;
-        padding: 12mm 14mm;
+        padding: 11mm 13mm 16mm;
         box-shadow: 0 4px 16px rgba(0, 0, 0, .12);
       }
 
@@ -63,10 +71,10 @@
         display: flex;
         flex-direction: column;
         align-items: stretch;
-        gap: 6px;
+        gap: 5px;
         border-bottom: 2px solid var(--brand);
-        padding-bottom: 8px;
-        margin-bottom: 10px;
+        padding-bottom: 6px;
+        margin-bottom: 8px;
       }
 
       .brand {
@@ -109,25 +117,25 @@
       }
 
       .doc-box .title {
-        font-size: 16px;
+        font-size: 15px;
         font-weight: 700;
         color: var(--brand);
       }
 
       .doc-box .date {
-        margin-top: 3px;
-        font-size: 11px;
+        margin-top: 2px;
+        font-size: 10.5px;
       }
 
       .client-grid {
         width: 100%;
         border-collapse: collapse;
-        margin-bottom: 10px;
+        margin-bottom: 8px;
       }
 
       .client-grid td {
         border: 1px solid var(--border);
-        padding: 4px 6px;
+        padding: 3.5px 6px;
       }
 
       .lbl {
@@ -140,14 +148,14 @@
       table.items {
         width: 100%;
         border-collapse: collapse;
-        margin-bottom: 10px;
+        margin-bottom: 8px;
         table-layout: fixed;
       }
 
       table.items th,
       table.items td {
         border: 1px solid var(--border);
-        padding: 5px 6px;
+        padding: 4.5px 6px;
         vertical-align: top;
       }
 
@@ -172,7 +180,7 @@
         gap: var(--row-gap);
         justify-content: space-between;
         align-items: stretch;
-        margin-bottom: 10px;
+        margin-bottom: 8px;
       }
 
       .cond-box {
@@ -189,7 +197,7 @@
 
       .cond-box td {
         border: 1px solid var(--border);
-        padding: 4px 6px;
+        padding: 3.5px 6px;
         vertical-align: middle;
         word-wrap: break-word;
       }
@@ -200,7 +208,7 @@
       }
 
       .qr-side {
-        width: 116px;
+        width: 112px;
         flex-shrink: 0;
         display: flex;
         align-items: stretch;
@@ -239,76 +247,60 @@
 
       .totals-box td {
         border: 1px solid var(--border);
-        padding: 5px 8px;
+        padding: 4.5px 8px;
       }
 
       .totals-box tr.grand td {
         font-weight: 700;
-        font-size: 12.5px;
+        font-size: 12px;
         background: var(--surface-alt);
         color: var(--ink);
       }
 
-      .banks-wrap {
-        display: flex;
-        gap: var(--row-gap);
-        align-items: stretch;
+      .banks {
+        width: 100%;
+        border: 1px solid var(--border);
+        padding: 5px 8px;
+        background: var(--surface);
+        font-size: 10px;
         margin-bottom: 8px;
       }
 
-      .banks {
-        flex: 1;
-        min-width: 0;
-        border: 1px solid var(--border);
-        padding: 6px 8px;
-        background: var(--surface);
-        font-size: 10.5px;
-      }
-
-      .banks-spacer {
-        width: var(--totals-w);
-        flex-shrink: 0;
-      }
-
-      .terms-wrap {
-        display: flex;
-        gap: var(--row-gap);
-        align-items: flex-start;
+      .terms-anchor {
+        width: 100%;
         margin-bottom: 8px;
       }
 
       .terms {
-        flex: 1;
-        min-width: 0;
+        width: 100%;
         border: 1px solid var(--border);
         background: var(--surface);
-        padding: 6px 8px;
-        font-size: 8.8px;
-        line-height: 1.32;
+        padding: 5px 8px;
+        font-size: 7.6pt;
+        line-height: 1.24;
         color: #222;
+        break-inside: avoid;
+        page-break-inside: avoid;
       }
 
       .terms ol {
-        margin: 4px 0 0 14px;
+        margin: 2px 0 0 14px;
         padding: 0;
       }
 
       .terms li {
-        margin-bottom: 2px;
-      }
-
-      .terms-spacer {
-        width: var(--totals-w);
-        flex-shrink: 0;
+        margin-bottom: 1.2px;
       }
 
       .footer-bar {
-        margin-top: 10px;
-        padding-top: 6px;
-        border-top: 1px solid var(--brand);
+        width: 100%;
+        height: var(--footer-h);
+        padding-top: 4px;
+        border-top: 1.5px solid var(--brand);
         text-align: center;
-        font-size: 10px;
+        font-size: 9.5px;
         color: var(--muted);
+        background: #fff;
       }
 
       .err {
@@ -334,21 +326,39 @@
           box-shadow: none;
           width: auto;
           min-height: auto;
-          padding: 8mm 10mm;
+          padding: 0 0 58mm 0;
+        }
+
+        .terms-anchor {
+          position: fixed;
+          left: 0;
+          right: 0;
+          bottom: var(--terms-bottom);
+          margin: 0;
+          background: #fff;
+          z-index: 10;
+        }
+
+        .footer-bar {
+          position: fixed;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          margin: 0;
+          z-index: 20;
         }
       }
     </style>
   </head>
   <body>
     <div class="toolbar">
-      <button onclick="window.print()">Imprimir / Guardar PDF</button>
+      <button type="button" onclick="window.print()">Imprimir / Guardar PDF</button>
     </div>
     <div id="app"></div>
 
     <script type="module">
       import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./js/config.js";
       import { esc, fmtMoney, fmtDate } from "./js/format.js";
-            
 
       async function run() {
         const qs = new URLSearchParams(location.search);
@@ -471,12 +481,9 @@
               </div>
             </div>
 
-            <div class="banks-wrap">
-              <div class="banks"><strong>DEPÓSITOS / TRANSFERENCIA EN CUENTA CORRIENTE:</strong><br/>Provincial: 0108-0096-07-0100157008  |  Venezuela: 0102-0117-95-0000483012</div>
-              <div class="banks-spacer" aria-hidden="true"></div>
-            </div>
+            <div class="banks"><strong>DEPÓSITOS / TRANSFERENCIA EN CUENTA CORRIENTE:</strong><br/>Provincial: 0108-0096-07-0100157008  |  Venezuela: 0102-0117-95-0000483012</div>
 
-            <div class="terms-wrap">
+            <div class="terms-anchor">
               <div class="terms">
                 <strong>Condiciones:</strong>
                 <ol>
@@ -490,7 +497,6 @@
                   <li>Con la emisión de la Orden de compra y el pago, el comprador acepta los términos de la presente cotización.</li>
                 </ol>
               </div>
-              <div class="terms-spacer" aria-hidden="true"></div>
             </div>
 
             <div class="footer-bar">Av. Las Delicias #29, Maracay Edo. Aragua.  |  (0243)-241.78.24  |  Inv.salyater@gmail.com</div>
@@ -502,3 +508,6 @@
     </script>
   </body>
 </html>
+```[cite: 8]
+
+Si en la vista previa de impresión notas que queda un pequeño hueco o un leve roce entre la última fila de `.banks` y `.terms-anchor`, solo ajusta `--terms-bottom` (por ejemplo, de `11mm` a `13mm` o `9mm`) y `padding-bottom` de `.page` en `@media print`.
