@@ -235,6 +235,7 @@
 
       <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px">
         <button id="btnGuardar" type="button" class="btn-primary">Guardar cotización</button>
+        <button id="btnConvertirPedido" type="button">Convertir a pedido</button>
       </div>
     </div>
   </div>
@@ -262,7 +263,7 @@ const esc = (v) => String(v ?? "")
   .replace(/>/g, "&gt;")
   .replace(/"/g, "&quot;")
   .replace(/'/g, "&#39;");
-  
+
 function fmtMoney(n) {
   return Number(n || 0).toLocaleString("es-VE", {
     minimumFractionDigits: 2,
@@ -299,6 +300,49 @@ function toIsoDate(dmy) {
   }
   return `${m[3]}-${m[2]}-${m[1]}`;
 }
+async function convertirAPedido() {
+  clearStatus();
+  try {
+    if (currentId == null) {
+      throw new Error("Guarda primero la cotización antes de convertirla en pedido.");
+    }
+    const ok = confirm(`¿Generar un pedido a partir de la cotización #${currentId}?`);
+    if (!ok) return;
+
+    const tasaRaw = Number($("tasaPdf")?.value);
+    const p_tasacambio = Number.isFinite(tasaRaw) && tasaRaw > 0 ? tasaRaw : null;
+
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/crear_pedido_desde_cotizacion`, {
+      method: "POST",
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        p_idcotizacion: Number(currentId),
+        p_tasacambio
+      })
+    });
+
+    const text = await res.text();
+    if (!res.ok) {
+      let detail = text;
+      try {
+        const j = JSON.parse(text);
+        detail = j.message || j.details || j.hint || text;
+      } catch {}
+      throw new Error(`HTTP ${res.status}: ${detail}`);
+    }
+
+    const data = text ? JSON.parse(text) : null;
+    const idPedido = Array.isArray(data) ? data[0]?.idpedido ?? data[0] : data?.idpedido ?? data;
+    showStatus(`Pedido #${idPedido} generado desde la cotización #${currentId}.`, "ok");
+  } catch (err) {
+    showStatus(err.message, "err");
+  }
+}
+$("btnConvertirPedido").addEventListener("click", convertirAPedido);
 
 async function sb(path, options = {}) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
