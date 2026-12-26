@@ -258,6 +258,7 @@
 
 <script type="module">
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./js/config.js";
+import { esc, fmtMoney } from "./js/ui.js";
 
 const CACHE_KEY = "salyater_productos_cache_v1";
 const DIRTY_KEY = "salyater_productos_dirty_v1";
@@ -272,20 +273,6 @@ let cotList = [];
 let currentId = null;
 
 const $ = (id) => document.getElementById(id);
-
-const esc = (v) => String(v ?? "")
-  .replace(/&/g, "&amp;")
-  .replace(/</g, "&lt;")
-  .replace(/>/g, "&gt;")
-  .replace(/"/g, "&quot;")
-  .replace(/'/g, "&#39;");
-  
-function fmtMoney(n) {
-  return Number(n || 0).toLocaleString("es-VE", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
-}
 
 function showStatus(msg, type = "ok") {
   const el = $("status");

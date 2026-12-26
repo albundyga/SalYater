@@ -240,6 +240,7 @@
 
 <script type="module">
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./js/config.js";
+import { esc, fmtMoney } from "./js/ui.js";
 
 const FIELDS = [
   "idcliente", "nombrecompania", "nombrecontacto", "cargocontacto",
@@ -253,12 +254,7 @@ let currentId = null;
 
 const $ = (id) => document.getElementById(id);
 
-const esc = (v) => String(v ?? "")
-  .replace(/&/g, "&")
-  .replace(/</g, "<")
-  .replace(/>/g, ">")
-  .replace(/"/g, """)
-  .replace(/'/g, "'");
+
 
 function showStatus(msg, type = "ok") {
   const el = $("status");
