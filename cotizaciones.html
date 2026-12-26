@@ -54,11 +54,12 @@
     .col-2 { grid-column: span 2; }
     .col-3 { grid-column: span 3; }
     .col-4 { grid-column: span 4; }
+    .col-5 { grid-column: span 5; }
     .col-6 { grid-column: span 6; }
     .col-8 { grid-column: span 8; }
     .col-12 { grid-column: span 12; }
     @media (max-width: 860px) {
-      .col-2,.col-3,.col-4,.col-6,.col-8 { grid-column: span 12; }
+      .col-2,.col-3,.col-4,.col-5,.col-6,.col-8 { grid-column: span 12; }
     }
     label {
       display: block;
@@ -173,38 +174,29 @@
     <div id="status" class="status"></div>
 
     <div class="card">
+      <input id="idcotizacion" type="hidden" />
       <div class="grid">
-        <div class="col-2">
-          <label for="idcotizacion">N° Cotización</label>
-          <input id="idcotizacion" type="number" step="1" min="1" readonly />
-        </div>
+        <!-- Metadatos generales de la oferta -->
         <div class="col-3">
           <label for="fecha">Fecha (DD/MM/AAAA)</label>
           <input id="fecha" type="text" placeholder="DD/MM/AAAA" maxlength="10" />
         </div>
-        <div class="col-4">
+        <div class="col-5">
           <label for="idempleado">Elaborado por</label>
           <select id="idempleado"></select>
         </div>
-        <div class="col-3">
+        <div class="col-4">
           <label for="tasaPdf">Tasa ref. PDF (Bs.)</label>
           <input id="tasaPdf" type="number" step="0.0001" min="0" value="1.0000" />
           <div class="hint">Solo para vista PDF (1 = moneda origen)</div>
         </div>
 
+        <!-- Datos del cliente primero: Nombre, Dirección, Ciudad, RIF, Teléfono -->
         <div class="col-6">
           <label for="idcliente">Cliente (solo registrados, editable)</label>
           <select id="idcliente"></select>
         </div>
-        <div class="col-3">
-          <label for="cliRif">RIF</label>
-          <input id="cliRif" type="text" readonly />
-        </div>
-        <div class="col-3">
-          <label for="cliTel">Teléfono</label>
-          <input id="cliTel" type="text" readonly />
-        </div>
-        <div class="col-8">
+        <div class="col-6">
           <label for="cliDir">Dirección</label>
           <input id="cliDir" type="text" readonly />
         </div>
@@ -212,7 +204,16 @@
           <label for="cliCiu">Ciudad</label>
           <input id="cliCiu" type="text" readonly />
         </div>
+        <div class="col-4">
+          <label for="cliRif">RIF</label>
+          <input id="cliRif" type="text" readonly />
+        </div>
+        <div class="col-4">
+          <label for="cliTel">Teléfono</label>
+          <input id="cliTel" type="text" readonly />
+        </div>
 
+        <!-- Condiciones comerciales al final -->
         <div class="col-4">
           <label for="condiciones">Forma de Pago / Condiciones</label>
           <select id="condiciones"></select>
@@ -635,7 +636,6 @@ async function loadCotizacion(id) {
   }
   currentId = c.idcotizacion;
   $("idcotizacion").value = c.idcotizacion;
-  $("idcotizacion").readOnly = true;
   $("fecha").value = toDisplayDate(c.fecha);
   $("idcliente").value = c.idcliente ?? "";
   $("idempleado").value = c.idempleado ?? "";
@@ -645,7 +645,6 @@ async function loadCotizacion(id) {
   fillClienteReadonly();
 
   const dets = await sb(`detalles_cotizaciones?idcotizacion=eq.${encodeURIComponent(id)}&select=*&order=codigo.asc`);
-  const frag = document.createDocumentFragment();
   $("tbodyItems").innerHTML = "";
   if (dets && dets.length) {
     for (const d of dets) addRow(d, true);
@@ -662,7 +661,6 @@ async function startNueva() {
   currentId = null;
   const maxId = cotList.length ? Math.max(...cotList.map(c => Number(c.idcotizacion))) : 0;
   $("idcotizacion").value = maxId + 1;
-  $("idcotizacion").readOnly = false;
   const hoy = new Date();
   $("fecha").value = `${String(hoy.getDate()).padStart(2, "0")}/${String(hoy.getMonth() + 1).padStart(2, "0")}/${hoy.getFullYear()}`;
   $("idcliente").value = "";
