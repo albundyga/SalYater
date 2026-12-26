@@ -153,7 +153,15 @@
       <h1>Cotizaciones — SalYater</h1>
       <div class="nav-group">
         <button id="btnPrev" title="Anterior">◀</button>
-        <select id="selCotizacion" style="min-width:190px"></select>
+        <input
+          id="selCotizacion"
+          type="text"
+          list="cotOptionsList"
+          placeholder="Buscar # o cliente..."
+          autocomplete="off"
+          style="min-width:190px;width:190px"
+        />
+        <datalist id="cotOptionsList"></datalist>
         <button id="btnNext" title="Siguiente">▶</button>
         <button id="btnNueva" class="btn-primary">+ Nueva</button>
         <button id="btnSyncCatalog" type="button" title="Sincronizar cambios locales y actualizar catálogo">↻ Catálogo</button>
@@ -258,7 +266,8 @@
 
 <script type="module">
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./js/config.js";
-import { esc, fmtMoney, fmtDate } from "./js/format.js";
+import { esc, fmtMoney, formatCotLabel } from "./js/format.js";
+import { initCotPicker } from "./js/cotizaciones-picker.js";
 
 const CACHE_KEY = "salyater_productos_cache_v1";
 const DIRTY_KEY = "salyater_productos_dirty_v1";
@@ -271,6 +280,7 @@ let condicionesPago = [];
 let tiemposEntrega = [];
 let cotList = [];
 let currentId = null;
+let cotPicker = null;
 
 const $ = (id) => document.getElementById(id);
 
@@ -325,6 +335,22 @@ async function sb(path, options = {}) {
   }
   if (!text) return null;
   return JSON.parse(text);
+}
+
+async function fetchAllCotizaciones() {
+  const all = [];
+  const pageSize = 1000;
+  let offset = 0;
+  while (true) {
+    const batch = await sb(
+      `cotizaciones?select=idcotizacion,idcliente,fecha&order=idcotizacion.desc&limit=${pageSize}&offset=${offset}`
+    );
+    if (!batch || !batch.length) break;
+    all.push(...batch);
+    if (batch.length < pageSize) break;
+    offset += pageSize;
+  }
+  return all;
 }
 
 function getDirtyMap() {
@@ -541,12 +567,23 @@ function recalc() {
   $("tTotal").textContent = fmtMoney(subtotal + ivaTotal);
 }
 
-function renderCotSelect() {
-  const sel = $("selCotizacion");
-  sel.innerHTML = cotList
-    .map(c => `<option value="${c.idcotizacion}">#${c.idcotizacion} — ${esc(c.idcliente || "")}</option>`)
-    .join("");
-  if (currentId != null) sel.value = String(currentId);
+function syncCotPicker(cotizacionActual) {
+  if (!cotPicker) {
+    cotPicker = initCotPicker({
+      cotizaciones: cotList,
+      onSelectCotizacion: (id) => loadCotizacion(id),
+      inputId: "selCotizacion",
+      listId: "cotOptionsList"
+    });
+  } else {
+    cotPicker.setItems(cotList);
+  }
+  if (cotizacionActual) {
+    cotPicker.sync(cotizacionActual);
+  } else if (currentId != null) {
+    const found = cotList.find(c => Number(c.idcotizacion) === Number(currentId));
+    if (found) cotPicker.sync(found);
+  }
 }
 
 async function loadCatalogs() {
@@ -554,7 +591,7 @@ async function loadCatalogs() {
     sb("clientes?select=idcliente,nombrecompania,rif,telefono,direccion,ciudad&order=nombrecompania.asc"),
     sb("empleados?select=idempleado,nombre,apellidos&order=nombre.asc"),
     syncCatalogoBidireccional(false),
-    sb("cotizaciones?select=idcotizacion,idcliente,fecha&order=idcotizacion.desc&limit=500"),
+    fetchAllCotizaciones(),
     sb("condiciones_pago?select=idkey&order=idkey.asc"),
     sb("tiempos_entrega?select=idkey&order=idkey.asc")
   ]);
@@ -576,7 +613,7 @@ async function loadCatalogs() {
   fillSelectOptions("condiciones", condicionesPago, "", "-- Seleccionar --");
   fillSelectOptions("tiempoentrega", tiemposEntrega, "", "-- Seleccionar --");
 
-  renderCotSelect();
+  syncCotPicker();
   updateSyncBadge();
 }
 
@@ -604,7 +641,7 @@ async function loadCotizacion(id) {
   if (dets && dets.length) dets.forEach(d => addRow(d));
   else addRow();
 
-  renderCotSelect();
+  syncCotPicker(c);
 }
 
 async function startNueva() {
@@ -620,6 +657,7 @@ async function startNueva() {
   fillSelectOptions("condiciones", condicionesPago, "Adelantado 100% Orden de Compra", "-- Seleccionar --");
   fillSelectOptions("tiempoentrega", tiemposEntrega, "8 dias", "-- Seleccionar --");
   $("observaciones").value = "";
+  $("selCotizacion").value = "";
   fillClienteReadonly();
   $("tbodyItems").innerHTML = "";
   addRow();
@@ -691,7 +729,7 @@ async function guardar() {
       body: JSON.stringify(items)
     });
 
-    cotList = await sb("cotizaciones?select=idcotizacion,idcliente,fecha&order=idcotizacion.desc&limit=500") || [];
+    cotList = await fetchAllCotizaciones();
     await loadCotizacion(currentId);
     showStatus(`Cotización #${currentId} guardada correctamente.`, "ok");
   } catch (err) {
@@ -747,7 +785,6 @@ $("btnAddRow").addEventListener("click", () => addRow());
 $("btnNueva").addEventListener("click", startNueva);
 $("btnGuardar").addEventListener("click", guardar);
 $("btnConvertirPedido").addEventListener("click", convertirAPedido);
-$("selCotizacion").addEventListener("change", (e) => loadCotizacion(e.target.value));
 
 $("btnSyncCatalog").addEventListener("click", async () => {
   try {
@@ -761,11 +798,11 @@ $("btnSyncCatalog").addEventListener("click", async () => {
 });
 
 $("btnPrev").addEventListener("click", () => {
-  const idx = cotList.findIndex(c => c.idcotizacion === currentId);
+  const idx = cotList.findIndex(c => Number(c.idcotizacion) === Number(currentId));
   if (idx >= 0 && idx < cotList.length - 1) loadCotizacion(cotList[idx + 1].idcotizacion);
 });
 $("btnNext").addEventListener("click", () => {
-  const idx = cotList.findIndex(c => c.idcotizacion === currentId);
+  const idx = cotList.findIndex(c => Number(c.idcotizacion) === Number(currentId));
   if (idx > 0) loadCotizacion(cotList[idx - 1].idcotizacion);
 });
 $("btnPdf").addEventListener("click", () => {
