@@ -194,6 +194,15 @@
       .totals-box td { border: 1px solid var(--border); padding: 4px 8px; }
       .totals-box tr.grand td { font-weight: 700; font-size: 12px; background: var(--surface-alt); color: var(--ink); }
 
+      .obs-bar {
+        width: 100%;
+        border: 1px solid var(--border);
+        padding: 4.5px 8px;
+        background: var(--surface);
+        font-size: 9.8px;
+        word-wrap: break-word;
+      }
+
       .banks {
         width: 100%;
         border: 1px solid var(--border);
@@ -274,6 +283,15 @@
       import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./js/config.js";
       import { esc, fmtMoney, fmtDate } from "./js/format.js";
 
+      function addDaysISO(dateInput, days) {
+        if (!dateInput) return null;
+        const base = new Date(dateInput);
+        if (Number.isNaN(base.getTime())) return null;
+        const d = new Date(base.getTime());
+        d.setDate(d.getDate() + days);
+        return d.toISOString().slice(0, 10);
+      }
+
       function buildHeaderHTML(h) {
         return `
           <div class="header">
@@ -328,6 +346,9 @@
       }
 
       function buildClosingHTML(h, subtotal, ivaTotal) {
+        const validUntilISO = addDaysISO(h.fecha, 8);
+        const validUntil = validUntilISO ? (fmtDate(validUntilISO) || "") : "";
+
         return `
           <div class="closing-block">
             <div class="mid-row">
@@ -336,7 +357,7 @@
                   <colgroup><col style="width:45%"><col></colgroup>
                   <tr><td class="lbl">Forma de Pago:</td><td>${esc(h.condiciones || "")}</td></tr>
                   <tr><td class="lbl">Tiempo de Entrega:</td><td>${esc(h.tiempoentrega || "")}</td></tr>
-                  <tr><td class="lbl">Observaciones:</td><td>${esc(h.observaciones || "")}</td></tr>
+                  <tr><td class="lbl">Válido hasta:</td><td>${esc(validUntil)}</td></tr>
                   <tr><td class="lbl">Elaborado por:</td><td>${esc(h.empleado_nombre || "")}</td></tr>
                 </table>
               </div>
@@ -357,6 +378,8 @@
                 </table>
               </div>
             </div>
+
+            <div class="obs-bar"><strong>Observaciones:</strong> ${esc(h.observaciones || "")}</div>
 
             <div class="banks"><strong>DEPÓSITOS / TRANSFERENCIA EN CUENTA CORRIENTE:</strong><br/>Provincial: 0108-0096-07-0100157008  |  Venezuela: 0102-0117-95-0000483012</div>
           </div>
@@ -438,49 +461,25 @@
           `;
           sandbox.appendChild(pageEl);
 
-            const style = getComputedStyle(pageEl);
-            const padY = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
-            const innerHeight = pageEl.clientHeight - padY;
-            const bottomFixed = pageEl.querySelector(".bottom-fixed");
-            const safetyGapPx = 24;
-
-            const headerEl = pageEl.querySelector(".header");
-            const clientEl = pageEl.querySelector(".client-grid");
-            const tableEl = pageEl.querySelector("table.items");
-            const theadEl = tableEl.querySelector("thead");
-            const tbody = tableEl.querySelector("tbody");
-
-            const fixedTopHeight =
-                (headerEl?.offsetHeight || 0) +
-                (clientEl?.offsetHeight || 0) +
-                (theadEl?.offsetHeight || 0) +
-                12; // márgenes entre bloques
-
-            const maxRowsHeight = innerHeight - bottomFixed.offsetHeight - safetyGapPx - fixedTopHeight;
-
-            const batch = [];
-            
-            while (cursor < itemEntries.length) {
-                const tr = document.createElement("tr");
-                tr.innerHTML = itemEntries[cursor].cellsHtml;
-                tbody.appendChild(tr);
-
-                if (tbody.offsetHeight > maxRowsHeight && batch.length > 0) {
-                tbody.removeChild(tr);
-                break;
-            }
-            batch.push(itemEntries[cursor].html);
-            cursor++;
-        }
-          /* const style = getComputedStyle(pageEl);
+          const style = getComputedStyle(pageEl);
           const padY = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
           const innerHeight = pageEl.clientHeight - padY;
           const bottomFixed = pageEl.querySelector(".bottom-fixed");
-          const safetyGapPx = 24; // ~2 líneas de margen arriba del contador/pie
-          const maxBodyHeight = innerHeight - bottomFixed.offsetHeight - safetyGapPx;
+          const safetyGapPx = 24;
 
-          const tbody = pageEl.querySelector("tbody");
-          const pageBody = pageEl.querySelector(".page-body");
+          const headerEl = pageEl.querySelector(".header");
+          const clientEl = pageEl.querySelector(".client-grid");
+          const tableEl = pageEl.querySelector("table.items");
+          const theadEl = tableEl.querySelector("thead");
+          const tbody = tableEl.querySelector("tbody");
+
+          const fixedTopHeight =
+            (headerEl?.offsetHeight || 0) +
+            (clientEl?.offsetHeight || 0) +
+            (theadEl?.offsetHeight || 0) +
+            12;
+
+          const maxRowsHeight = innerHeight - bottomFixed.offsetHeight - safetyGapPx - fixedTopHeight;
 
           const batch = [];
           while (cursor < itemEntries.length) {
@@ -488,19 +487,19 @@
             tr.innerHTML = itemEntries[cursor].cellsHtml;
             tbody.appendChild(tr);
 
-            if (pageBody.scrollHeight > maxBodyHeight && batch.length > 0) {
+            if (tbody.offsetHeight > maxRowsHeight && batch.length > 0) {
               tbody.removeChild(tr);
               break;
             }
             batch.push(itemEntries[cursor].html);
             cursor++;
-          }*/
+          }
 
           pagesData.push({ isFirst, rowsHtml: batch.join(""), attachClosing: false });
           sandbox.removeChild(pageEl);
         }
 
-        // Comprobar si cierre (mid-row + bancos) + Condiciones caben en la última página
+        // Comprobar si cierre (mid-row + obs-bar + bancos) + Condiciones caben en la última página
         const lastPage = pagesData[pagesData.length - 1];
         const testEl = document.createElement("div");
         testEl.className = "page";
