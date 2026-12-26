@@ -10,19 +10,11 @@ export function populateCotDatalist(cotizaciones, listId = "cotOptionsList") {
     .join("");
 }
 
-export function resolveCotizacionId(query, cotizaciones) {
-  const q = String(query || "").trim();
-  if (!q) return null;
-
-  const numMatch = q.match(/^#?(\d+)/);
-  if (numMatch) {
-    const id = Number(numMatch[1]);
-    if (cotizaciones.some(c => Number(c.idcotizacion) === id)) return id;
-  }
-
-  const qLower = q.toLowerCase();
-  const found = cotizaciones.find(c => formatCotLabel(c).toLowerCase().includes(qLower));
-  return found ? Number(found.idcotizacion) : null;
+export function extractCotizacionNumber(query) {
+  const m = String(query || "").trim().match(/^(\d+)/);
+  if (!m) return null;
+  const id = Number(m[1]);
+  return Number.isInteger(id) && id > 0 ? id : null;
 }
 
 export function initCotPicker({
@@ -37,19 +29,15 @@ export function initCotPicker({
   let list = cotizaciones;
   populateCotDatalist(list, listId);
 
-  const handleGo = () => {
-    const id = resolveCotizacionId(input.value, list);
-    if (id != null) onSelectCotizacion(id);
-  };
-
   input.addEventListener("keydown", (e) => {
     if (e.key !== "Enter") return;
     e.preventDefault();
-    handleGo();
-    input.blur();
+    const id = extractCotizacionNumber(input.value);
+    if (id != null) {
+      onSelectCotizacion(id);
+      input.blur();
+    }
   });
-
-  input.addEventListener("change", handleGo);
 
   return {
     setItems(nextCotizaciones) {

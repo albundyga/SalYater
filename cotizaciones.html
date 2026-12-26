@@ -157,7 +157,7 @@
           id="selCotizacion"
           type="text"
           list="cotOptionsList"
-          placeholder="Buscar # o cliente..."
+          placeholder="N° cotización (Enter)..."
           autocomplete="off"
           style="min-width:190px;width:190px"
         />
@@ -266,12 +266,13 @@
 
 <script type="module">
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./js/config.js";
-import { esc, fmtMoney, formatCotLabel } from "./js/format.js";
+import { esc, fmtMoney } from "./js/format.js";
 import { initCotPicker } from "./js/cotizaciones-picker.js";
 
 const CACHE_KEY = "salyater_productos_cache_v1";
 const DIRTY_KEY = "salyater_productos_dirty_v1";
 const CACHE_TTL_MS = 1000 * 60 * 60 * 12;
+const RECENT_COTS_LIMIT = 100;
 
 let clientes = [];
 let empleados = [];
@@ -281,6 +282,7 @@ let tiemposEntrega = [];
 let cotList = [];
 let currentId = null;
 let cotPicker = null;
+const cotCache = new Map();
 
 const $ = (id) => document.getElementById(id);
 
@@ -337,20 +339,27 @@ async function sb(path, options = {}) {
   return JSON.parse(text);
 }
 
-async function fetchAllCotizaciones() {
-  const all = [];
-  const pageSize = 1000;
-  let offset = 0;
-  while (true) {
-    const batch = await sb(
-      `cotizaciones?select=idcotizacion,idcliente,fecha&order=idcotizacion.desc&limit=${pageSize}&offset=${offset}`
-    );
-    if (!batch || !batch.length) break;
-    all.push(...batch);
-    if (batch.length < pageSize) break;
-    offset += pageSize;
+async function fetchRecentCotizaciones() {
+  const rows = await sb(
+    `cotizaciones?select=idcotizacion,idcliente,fecha&order=idcotizacion.desc&limit=${RECENT_COTS_LIMIT}`
+  );
+  const list = rows || [];
+  for (const c of list) {
+    const numId = Number(c.idcotizacion);
+    if (!cotCache.has(numId)) cotCache.set(numId, c);
   }
-  return all;
+  return list;
+}
+
+async function fetchCotizacionById(id) {
+  const numId = Number(id);
+  const cached = cotCache.get(numId);
+  if (cached && "condiciones" in cached) return cached;
+
+  const rows = await sb(`cotizaciones?idcotizacion=eq.${encodeURIComponent(numId)}&select=*`);
+  const cot = rows?.[0] || null;
+  if (cot) cotCache.set(numId, cot);
+  return cot;
 }
 
 function getDirtyMap() {
@@ -482,7 +491,7 @@ function buildProductOptions(selectedCode = "") {
   return opts.join("");
 }
 
-function addRow(item = {}) {
+function addRow(item = {}, skipRecalc = false) {
   const tr = document.createElement("tr");
   const code = item.codigo ?? "";
   const prod = productos.find(p => p.codigo === code);
@@ -546,7 +555,7 @@ function addRow(item = {}) {
     recalc();
   });
   $("tbodyItems").appendChild(tr);
-  recalc();
+  if (!skipRecalc) recalc();
 }
 
 function recalc() {
@@ -575,13 +584,13 @@ function syncCotPicker(cotizacionActual) {
       inputId: "selCotizacion",
       listId: "cotOptionsList"
     });
-  } else {
+  } else if (typeof cotPicker.setItems === "function") {
     cotPicker.setItems(cotList);
   }
-  if (cotizacionActual) {
+  if (cotizacionActual && typeof cotPicker?.sync === "function") {
     cotPicker.sync(cotizacionActual);
-  } else if (currentId != null) {
-    const found = cotList.find(c => Number(c.idcotizacion) === Number(currentId));
+  } else if (currentId != null && typeof cotPicker?.sync === "function") {
+    const found = cotCache.get(Number(currentId)) || cotList.find(c => Number(c.idcotizacion) === Number(currentId));
     if (found) cotPicker.sync(found);
   }
 }
@@ -591,7 +600,7 @@ async function loadCatalogs() {
     sb("clientes?select=idcliente,nombrecompania,rif,telefono,direccion,ciudad&order=nombrecompania.asc"),
     sb("empleados?select=idempleado,nombre,apellidos&order=nombre.asc"),
     syncCatalogoBidireccional(false),
-    fetchAllCotizaciones(),
+    fetchRecentCotizaciones(),
     sb("condiciones_pago?select=idkey&order=idkey.asc"),
     sb("tiempos_entrega?select=idkey&order=idkey.asc")
   ]);
@@ -619,12 +628,11 @@ async function loadCatalogs() {
 
 async function loadCotizacion(id) {
   clearStatus();
-  const rows = await sb(`cotizaciones?idcotizacion=eq.${encodeURIComponent(id)}&select=*`);
-  if (!rows || !rows.length) {
+  const c = await fetchCotizacionById(id);
+  if (!c) {
     showStatus(`No se encontró la cotización #${id}`, "err");
     return;
   }
-  const c = rows[0];
   currentId = c.idcotizacion;
   $("idcotizacion").value = c.idcotizacion;
   $("idcotizacion").readOnly = true;
@@ -637,9 +645,14 @@ async function loadCotizacion(id) {
   fillClienteReadonly();
 
   const dets = await sb(`detalles_cotizaciones?idcotizacion=eq.${encodeURIComponent(id)}&select=*&order=codigo.asc`);
+  const frag = document.createDocumentFragment();
   $("tbodyItems").innerHTML = "";
-  if (dets && dets.length) dets.forEach(d => addRow(d));
-  else addRow();
+  if (dets && dets.length) {
+    for (const d of dets) addRow(d, true);
+    recalc();
+  } else {
+    addRow();
+  }
 
   syncCotPicker(c);
 }
@@ -729,7 +742,8 @@ async function guardar() {
       body: JSON.stringify(items)
     });
 
-    cotList = await fetchAllCotizaciones();
+    cotCache.set(Number(currentId), { idcotizacion: currentId, ...header });
+    cotList = await fetchRecentCotizaciones();
     await loadCotizacion(currentId);
     showStatus(`Cotización #${currentId} guardada correctamente.`, "ok");
   } catch (err) {

@@ -22,7 +22,9 @@ export function fmtDate(iso) {
 
 export function formatCotLabel(c) {
   const num = String(c?.idcotizacion ?? "").trim();
-  const rawCode = String(c?.codigo_cliente ?? c?.cliente_codigo ?? c?.rif ?? "").trim();
+  const rawCode = String(
+    c?.codigo_cliente ?? c?.cliente_codigo ?? c?.idcliente ?? c?.rif ?? ""
+  ).trim();
   const code = rawCode.replace(/[^A-Za-z0-9]/g, "").slice(0, 5).toUpperCase();
-  return code ? `#${num} — ${code}` : `#${num}`;
+  return code ? `${num} — ${code}` : num;
 }
