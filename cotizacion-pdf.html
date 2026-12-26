@@ -61,60 +61,43 @@
         height: 279.4mm;
         margin: 10px auto 24px;
         background: #fff;
-        padding: 10mm 12mm 9mm;
+        padding: 9mm 12mm 8mm;
         box-shadow: 0 4px 16px rgba(0, 0, 0, .12);
         display: flex;
         flex-direction: column;
         overflow: hidden;
+        page-break-after: always;
+        break-after: page;
+      }
+
+      .page:last-child {
+        page-break-after: auto;
+        break-after: auto;
       }
 
       .page-body {
         flex: 1 1 auto;
         min-height: 0;
+        display: flex;
+        flex-direction: column;
       }
 
       .header {
         display: flex;
         flex-direction: column;
         align-items: stretch;
-        gap: 5px;
+        gap: 4px;
         border-bottom: 2px solid var(--brand);
-        padding-bottom: 6px;
-        margin-bottom: 8px;
+        padding-bottom: 5px;
+        margin-bottom: 7px;
       }
 
-      .brand {
-        width: 100%;
-      }
-
-      .brand-banner {
-        display: block;
-        width: 100%;
-        max-width: 100%;
-        height: auto;
-      }
-
-      .brand-fallback {
-        display: none;
-      }
-
-      .brand-fallback h1 {
-        margin: 0;
-        font-size: 18px;
-        color: var(--brand);
-      }
-
-      .brand-fallback .rif {
-        font-weight: 700;
-        font-size: 12px;
-        margin-top: 2px;
-      }
-
-      .brand-fallback .slogan {
-        font-style: italic;
-        color: var(--muted);
-        font-size: 11px;
-      }
+      .brand { width: 100%; }
+      .brand-banner { display: block; width: 100%; max-width: 100%; height: auto; }
+      .brand-fallback { display: none; }
+      .brand-fallback h1 { margin: 0; font-size: 18px; color: var(--brand); }
+      .brand-fallback .rif { font-weight: 700; font-size: 12px; margin-top: 2px; }
+      .brand-fallback .slogan { font-style: italic; color: var(--muted); font-size: 11px; }
 
       .doc-box {
         width: 100%;
@@ -122,26 +105,18 @@
         white-space: nowrap;
       }
 
-      .doc-box .title {
-        font-size: 15px;
-        font-weight: 700;
-        color: var(--brand);
-      }
-
-      .doc-box .date {
-        margin-top: 2px;
-        font-size: 10.5px;
-      }
+      .doc-box .title { font-size: 15px; font-weight: 700; color: var(--brand); }
+      .doc-box .date { margin-top: 2px; font-size: 10.5px; }
 
       .client-grid {
         width: 100%;
         border-collapse: collapse;
-        margin-bottom: 8px;
+        margin-bottom: 7px;
       }
 
       .client-grid td {
         border: 1px solid var(--border);
-        padding: 3.5px 6px;
+        padding: 3px 6px;
       }
 
       .lbl {
@@ -154,15 +129,16 @@
       table.items {
         width: 100%;
         border-collapse: collapse;
-        margin-bottom: 8px;
+        margin-bottom: 7px;
         table-layout: fixed;
       }
 
       table.items th,
       table.items td {
         border: 1px solid var(--border);
-        padding: 4.5px 6px;
+        padding: 4px 6px;
         vertical-align: top;
+        word-wrap: break-word;
       }
 
       table.items th {
@@ -172,13 +148,14 @@
         text-align: center;
       }
 
-      .num {
-        text-align: right;
-        white-space: nowrap;
-      }
+      .num { text-align: right; white-space: nowrap; }
+      .ctr { text-align: center; }
 
-      .ctr {
-        text-align: center;
+      .closing-block {
+        margin-top: 4px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
       }
 
       .mid-row {
@@ -186,32 +163,12 @@
         gap: var(--row-gap);
         justify-content: space-between;
         align-items: stretch;
-        margin-bottom: 8px;
       }
 
-      .cond-box {
-        flex: 1;
-        min-width: 0;
-      }
-
-      .cond-box table {
-        width: 100%;
-        height: 100%;
-        border-collapse: collapse;
-        table-layout: fixed;
-      }
-
-      .cond-box td {
-        border: 1px solid var(--border);
-        padding: 3.5px 6px;
-        vertical-align: middle;
-        word-wrap: break-word;
-      }
-
-      .cond-box td.lbl {
-        width: 45%;
-        white-space: nowrap;
-      }
+      .cond-box { flex: 1; min-width: 0; }
+      .cond-box table { width: 100%; height: 100%; border-collapse: collapse; table-layout: fixed; }
+      .cond-box td { border: 1px solid var(--border); padding: 3.5px 6px; vertical-align: middle; word-wrap: break-word; }
+      .cond-box td.lbl { width: 45%; white-space: nowrap; }
 
       .qr-side {
         width: 112px;
@@ -221,84 +178,54 @@
         justify-content: stretch;
         border: 1px solid var(--border);
         background: var(--surface);
-        padding: 0;
         overflow: hidden;
       }
 
-      .qr-img {
-        display: block;
-        width: 100%;
-        height: 100%;
-        object-fit: fill;
-      }
+      .qr-img { display: block; width: 100%; height: 100%; object-fit: fill; }
+      .qr-fallback { display: none; margin: auto; font-size: 9.5px; color: var(--muted); text-align: center; padding: 6px; }
 
-      .qr-fallback {
-        display: none;
-        margin: auto;
-        font-size: 9.5px;
-        color: var(--muted);
-        text-align: center;
-        padding: 6px;
-      }
-
-      .totals-box {
-        width: var(--totals-w);
-        flex-shrink: 0;
-      }
-
-      .totals-box table {
-        width: 100%;
-        border-collapse: collapse;
-      }
-
-      .totals-box td {
-        border: 1px solid var(--border);
-        padding: 4.5px 8px;
-      }
-
-      .totals-box tr.grand td {
-        font-weight: 700;
-        font-size: 12px;
-        background: var(--surface-alt);
-        color: var(--ink);
-      }
+      .totals-box { width: var(--totals-w); flex-shrink: 0; }
+      .totals-box table { width: 100%; border-collapse: collapse; }
+      .totals-box td { border: 1px solid var(--border); padding: 4px 8px; }
+      .totals-box tr.grand td { font-weight: 700; font-size: 12px; background: var(--surface-alt); color: var(--ink); }
 
       .banks {
         width: 100%;
         border: 1px solid var(--border);
-        padding: 5px 8px;
+        padding: 4.5px 8px;
         background: var(--surface);
-        font-size: 10px;
-        margin-bottom: 8px;
+        font-size: 9.8px;
       }
 
       .bottom-fixed {
         margin-top: auto;
         display: flex;
         flex-direction: column;
-        gap: 6px;
+        gap: 4px;
+      }
+
+      .page-counter {
+        text-align: right;
+        font-size: 9.5px;
+        font-weight: 700;
+        color: var(--muted);
+        padding-right: 2px;
       }
 
       .terms {
         width: 100%;
         border: 1px solid var(--border);
         background: var(--surface);
-        padding: 5px 8px;
-        font-size: 7.6pt;
-        line-height: 1.24;
+        padding: 4.5px 8px;
+        font-size: 7.4pt;
+        line-height: 1.22;
         color: #222;
         break-inside: avoid;
         page-break-inside: avoid;
       }
 
-      .terms ol {
-        margin: 2px 0 0 14px;
-        padding: 0;
-      }
-
-      .terms li {
-        margin-bottom: 1.2px;
-      }
+      .terms ol { margin: 2px 0 0 14px; padding: 0; }
+      .terms li { margin-bottom: 1px; }
 
       .footer-bar {
         width: 100%;
@@ -320,20 +247,14 @@
       }
 
       @media print {
-        body {
-          background: #fff;
-        }
-
-        .toolbar {
-          display: none;
-        }
-
+        body { background: #fff; }
+        .toolbar { display: none; }
         .page {
           margin: 0;
           box-shadow: none;
           width: 215.9mm;
           height: 279.4mm;
-          padding: 8mm 10mm 7mm;
+          padding: 7.5mm 10mm 6.5mm;
         }
       }
     </style>
@@ -348,13 +269,220 @@
       import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./js/config.js";
       import { esc, fmtMoney, fmtDate } from "./js/format.js";
 
+      function buildHeaderHTML(h) {
+        return `
+          <div class="header">
+            <div class="brand">
+              <img
+                class="brand-banner"
+                src="./Encabezado%20Plano.png"
+                alt="INVERSIONES SAL-YATER, C.A. - J-41043158-0"
+                onerror="this.style.display='none';this.nextElementSibling.style.display='block';"
+              />
+              <div class="brand-fallback">
+                <h1>INVERSIONES SAL-YATER, C.A.</h1>
+                <div class="rif">J-41043158-0</div>
+                <div class="slogan">La Solución a Sus Necesidades</div>
+              </div>
+            </div>
+            <div class="doc-box">
+              <div class="title">COTIZACIÓN N° ${esc(h.idcotizacion)}</div>
+              <div class="date"><strong>Fecha:</strong> ${esc(fmtDate(h.fecha) || "N/D")}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      function buildClientHTML(h) {
+        return `
+          <table class="client-grid">
+            <tr><td class="lbl">Señores:</td><td colspan="3"><strong>${esc(h.cliente_nombre || "")}</strong></td></tr>
+            <tr><td class="lbl">Dirección:</td><td colspan="3">${esc(h.cliente_direccion || "")}</td></tr>
+            <tr><td class="lbl">Ciudad:</td><td style="width:36%">${esc(h.cliente_ciudad || "")}</td><td class="lbl">RIF:</td><td style="width:36%">${esc(h.cliente_rif || "")}</td></tr>
+            <tr><td class="lbl">Teléfono:</td><td>${esc(h.cliente_telefono || "")}</td><td class="lbl">Atención:</td><td></td></tr>
+          </table>
+        `;
+      }
+
+      function buildItemsTableHTML(rowsHtml) {
+        return `
+          <table class="items">
+            <thead>
+              <tr>
+                <th style="width:45%">Descripción</th>
+                <th style="width:15%">Marca</th>
+                <th style="width:7%">Cant</th>
+                <th style="width:7%">Dcto</th>
+                <th style="width:13%">Precio Unidad</th>
+                <th style="width:13%">Monto</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        `;
+      }
+
+      function buildClosingHTML(h, subtotal, ivaTotal) {
+        return `
+          <div class="closing-block">
+            <div class="mid-row">
+              <div class="cond-box">
+                <table>
+                  <colgroup><col style="width:45%"><col></colgroup>
+                  <tr><td class="lbl">Forma de Pago:</td><td>${esc(h.condiciones || "")}</td></tr>
+                  <tr><td class="lbl">Tiempo de Entrega:</td><td>${esc(h.tiempoentrega || "")}</td></tr>
+                  <tr><td class="lbl">Observaciones:</td><td>${esc(h.observaciones || "")}</td></tr>
+                  <tr><td class="lbl">Elaborado por:</td><td>${esc(h.empleado_nombre || "")}</td></tr>
+                </table>
+              </div>
+              <div class="qr-side">
+                <img
+                  class="qr-img"
+                  src="./QR.png"
+                  alt="Código QR"
+                  onerror="this.style.display='none';this.nextElementSibling.style.display='block';"
+                />
+                <div class="qr-fallback">QR.png</div>
+              </div>
+              <div class="totals-box">
+                <table>
+                  <tr><td><strong>Subtotal</strong></td><td class="num">${fmtMoney(subtotal)}</td></tr>
+                  <tr><td><strong>I.V.A.</strong></td><td class="num">${fmtMoney(ivaTotal)}</td></tr>
+                  <tr class="grand"><td>TOTAL</td><td class="num">${fmtMoney(subtotal + ivaTotal)}</td></tr>
+                </table>
+              </div>
+            </div>
+
+            <div class="banks"><strong>DEPÓSITOS / TRANSFERENCIA EN CUENTA CORRIENTE:</strong><br/>Provincial: 0108-0096-07-0100157008  |  Venezuela: 0102-0117-95-0000483012</div>
+          </div>
+        `;
+      }
+
+      function buildBottomFixedHTML(pageNum, totalPages) {
+        return `
+          <div class="bottom-fixed">
+            <div class="page-counter">Página ${pageNum} de ${totalPages}</div>
+            <div class="terms">
+              <strong>Condiciones:</strong>
+              <ol>
+                <li>Los precios indicados en esta oferta son válidos hasta la fecha de vencimiento del presente documento.</li>
+                <li>Las Órdenes de Compra (ODC) recibidas serán consideradas firmes al momento de cumplir con la Forma de pago mencionada en la cotización.</li>
+                <li>Las ODC deben hacer mención expresa del número y fecha de la cotización, dirección exacta de entrega y forma de despacho o envío.</li>
+                <li>Si los pagos por concepto de abonos son recibidos extemporáneamente y existen variaciones en precios, el comprador se compromete a pagar las diferencias antes del procesamiento; caso contrario se reembolsará descontando un 1% por gastos administrativos.</li>
+                <li>BAJO NINGÚN CONCEPTO SE EMITIRÁN FACTURAS COMERCIALES PARA LA TRAMITACIÓN DE ADELANTOS O PAGOS ANTICIPADOS. Dicho documento será emitido únicamente al recibir el abono o adelanto correspondiente.</li>
+                <li>Los tiempos de entrega son estimados al momento de emitir la cotización y pueden variar dependiendo de la existencia en almacenes o fabricantes.</li>
+                <li>Productos cotizados "Contra Entrega" ameritan el intercambio del bien o servicio por el instrumento de pago al momento de la entrega; en caso contrario se aplicará 1,5% por gastos de financiamiento y 0,5% adicional por cada día hábil transcurrido.</li>
+                <li>Con la emisión de la Orden de compra y el pago, el comprador acepta los términos de la presente cotización.</li>
+              </ol>
+            </div>
+            <div class="footer-bar">Av. Las Delicias #29, Maracay Edo. Aragua.  |  (0243)-241.78.24  |  Inv.salyater@gmail.com</div>
+          </div>
+        `;
+      }
+
+      function paginateItems(h, itemEntries, subtotal, ivaTotal, appEl) {
+        // Contenedor temporal fuera de vista para medir alturas reales en mm/px
+        const sandbox = document.createElement("div");
+        sandbox.style.position = "fixed";
+        sandbox.style.left = "-9999px";
+        sandbox.style.top = "0";
+        appEl.appendChild(sandbox);
+
+        const pagesData = [];
+        let cursor = 0;
+
+        while (cursor < itemEntries.length) {
+          const isFirst = pagesData.length === 0;
+          const pageEl = document.createElement("div");
+          pageEl.className = "page";
+          pageEl.innerHTML = `
+            <div class="page-body">
+              ${buildHeaderHTML(h)}
+              ${isFirst ? buildClientHTML(h) : ""}
+              ${buildItemsTableHTML("")}
+            </div>
+            ${buildBottomFixedHTML(1, 1)}
+          `;
+          sandbox.appendChild(pageEl);
+
+          const tbody = pageEl.querySelector("tbody");
+          const bottomFixed = pageEl.querySelector(".bottom-fixed");
+          const safetyGapPx = 28; // ~2 líneas de margen arriba del contador/pie
+
+          const batch = [];
+          while (cursor < itemEntries.length) {
+            const tr = document.createElement("tr");
+            tr.innerHTML = itemEntries[cursor].cellsHtml;
+            tbody.appendChild(tr);
+
+            const pageRect = pageEl.getBoundingClientRect();
+            const bottomRect = bottomFixed.getBoundingClientRect();
+            const tableRect = pageEl.querySelector("table.items").getBoundingClientRect();
+
+            if (tableRect.bottom > bottomRect.top - safetyGapPx && batch.length > 0) {
+              tbody.removeChild(tr);
+              break;
+            }
+            batch.push(itemEntries[cursor].html);
+            cursor++;
+          }
+
+          pagesData.push({ isFirst, rowsHtml: batch.join(""), attachClosing: false });
+          sandbox.removeChild(pageEl);
+        }
+
+        // Verificar si el bloque de cierre (mid-row + bancos) cabe en la última página
+        const lastPage = pagesData[pagesData.length - 1];
+        const testEl = document.createElement("div");
+        testEl.className = "page";
+        testEl.innerHTML = `
+          <div class="page-body">
+            ${buildHeaderHTML(h)}
+            ${lastPage.isFirst ? buildClientHTML(h) : ""}
+            ${buildItemsTableHTML(lastPage.rowsHtml)}
+            ${buildClosingHTML(h, subtotal, ivaTotal)}
+          </div>
+          ${buildBottomFixedHTML(1, 1)}
+        `;
+        sandbox.appendChild(testEl);
+
+        const testPageRect = testEl.getBoundingClientRect();
+        const testBottomRect = testEl.querySelector(".bottom-fixed").getBoundingClientRect();
+        const testBodyRect = testEl.querySelector(".page-body").getBoundingClientRect();
+        const fitsClosing = testBodyRect.bottom <= testBottomRect.top - 10 && testEl.scrollHeight <= testEl.clientHeight + 2;
+        sandbox.removeChild(testEl);
+        appEl.removeChild(sandbox);
+
+        if (fitsClosing) {
+          lastPage.attachClosing = true;
+        } else {
+          pagesData.push({ isFirst: false, rowsHtml: "", attachClosing: true });
+        }
+
+        const totalPages = pagesData.length;
+        appEl.innerHTML = pagesData
+          .map((p, idx) => `
+            <div class="page">
+              <div class="page-body">
+                ${buildHeaderHTML(h)}
+                ${p.isFirst ? buildClientHTML(h) : ""}
+                ${p.rowsHtml ? buildItemsTableHTML(p.rowsHtml) : ""}
+                ${p.attachClosing ? buildClosingHTML(h, subtotal, ivaTotal) : ""}
+              </div>
+              ${buildBottomFixedHTML(idx + 1, totalPages)}
+            </div>
+          `)
+          .join("");
+      }
+
       async function run() {
         const qs = new URLSearchParams(location.search);
         const id = qs.get("idcotizacion");
         const tasa = Number(qs.get("tasa") || 1) > 0 ? Number(qs.get("tasa") || 1) : 1;
+        const appEl = document.getElementById("app");
 
         if (!id) {
-          document.getElementById("app").innerHTML = `<div class="err">Falta el parámetro <b>idcotizacion</b>.</div>`;
+          appEl.innerHTML = `<div class="err">Falta el parámetro <b>idcotizacion</b>.</div>`;
           return;
         }
 
@@ -369,13 +497,13 @@
         );
 
         if (!res.ok) {
-          document.getElementById("app").innerHTML = `<div class="err">Error HTTP ${res.status} al consultar Supabase.</div>`;
+          appEl.innerHTML = `<div class="err">Error HTTP ${res.status} al consultar Supabase.</div>`;
           return;
         }
 
         const rows = await res.json();
         if (!rows?.length) {
-          document.getElementById("app").innerHTML = `<div class="err">No se encontró la cotización #${esc(id)}.</div>`;
+          appEl.innerHTML = `<div class="err">No se encontró la cotización #${esc(id)}.</div>`;
           return;
         }
 
@@ -383,7 +511,7 @@
         let subtotal = 0;
         let ivaTotal = 0;
 
-        const itemRows = rows.map(r => {
+        const itemEntries = rows.map(r => {
           const cant = Number(r.cantidad || 0);
           const dcto = Number(r.descuento || 0);
           const precio = Number(r.precioventa || 0) * tasa;
@@ -393,105 +521,12 @@
           subtotal += monto;
           ivaTotal += monto * fracIva;
 
-          return `<tr><td>${esc(r.nombreproducto || r.codigo)}</td><td class="ctr">${esc(r.marca || "")}</td><td class="ctr">${cant}</td><td class="ctr">${dcto}%</td><td class="num">${fmtMoney(precio)}</td><td class="num">${fmtMoney(monto)}</td></tr>`;
-        }).join("");
+          const cellsHtml = `<td>${esc(r.nombreproducto || r.codigo)}</td><td class="ctr">${esc(r.marca || "")}</td><td class="ctr">${cant}</td><td class="ctr">${dcto}%</td><td class="num">${fmtMoney(precio)}</td><td class="num">${fmtMoney(monto)}</td>`;
+          return { cellsHtml, html: `<tr>${cellsHtml}</tr>` };
+        });
 
         document.title = `Cotizacion_${h.idcotizacion}`;
-
-        document.getElementById("app").innerHTML = `
-          <div class="page">
-            <div class="page-body">
-              <div class="header">
-                <div class="brand">
-                  <img
-                    class="brand-banner"
-                    src="./Encabezado%20Plano.png"
-                    alt="INVERSIONES SAL-YATER, C.A. - J-41043158-0"
-                    onerror="this.style.display='none';this.nextElementSibling.style.display='block';"
-                  />
-                  <div class="brand-fallback">
-                    <h1>INVERSIONES SAL-YATER, C.A.</h1>
-                    <div class="rif">J-41043158-0</div>
-                    <div class="slogan">La Solución a Sus Necesidades</div>
-                  </div>
-                </div>
-                <div class="doc-box">
-                  <div class="title">COTIZACIÓN N° ${esc(h.idcotizacion)}</div>
-                  <div class="date"><strong>Fecha:</strong> ${esc(fmtDate(h.fecha) || "N/D")}</div>
-                </div>
-              </div>
-
-              <table class="client-grid">
-                <tr><td class="lbl">Señores:</td><td colspan="3"><strong>${esc(h.cliente_nombre || "")}</strong></td></tr>
-                <tr><td class="lbl">Dirección:</td><td colspan="3">${esc(h.cliente_direccion || "")}</td></tr>
-                <tr><td class="lbl">Ciudad:</td><td style="width:36%">${esc(h.cliente_ciudad || "")}</td><td class="lbl">RIF:</td><td style="width:36%">${esc(h.cliente_rif || "")}</td></tr>
-                <tr><td class="lbl">Teléfono:</td><td>${esc(h.cliente_telefono || "")}</td><td class="lbl">Atención:</td><td></td></tr>
-              </table>
-
-              <table class="items">
-                <thead>
-                  <tr>
-                    <th style="width:45%">Descripción</th>
-                    <th style="width:15%">Marca</th>
-                    <th style="width:7%">Cant</th>
-                    <th style="width:7%">Dcto</th>
-                    <th style="width:13%">Precio Unidad</th>
-                    <th style="width:13%">Monto</th>
-                  </tr>
-                </thead>
-                <tbody>${itemRows}</tbody>
-              </table>
-
-              <div class="mid-row">
-                <div class="cond-box">
-                  <table>
-                    <colgroup><col style="width:45%"><col></colgroup>
-                    <tr><td class="lbl">Forma de Pago:</td><td>${esc(h.condiciones || "")}</td></tr>
-                    <tr><td class="lbl">Tiempo de Entrega:</td><td>${esc(h.tiempoentrega || "")}</td></tr>
-                    <tr><td class="lbl">Observaciones:</td><td>${esc(h.observaciones || "")}</td></tr>
-                    <tr><td class="lbl">Elaborado por:</td><td>${esc(h.empleado_nombre || "")}</td></tr>
-                  </table>
-                </div>
-                <div class="qr-side">
-                  <img
-                    class="qr-img"
-                    src="./QR.png"
-                    alt="Código QR"
-                    onerror="this.style.display='none';this.nextElementSibling.style.display='block';"
-                  />
-                  <div class="qr-fallback">QR.png</div>
-                </div>
-                <div class="totals-box">
-                  <table>
-                    <tr><td><strong>Subtotal</strong></td><td class="num">${fmtMoney(subtotal)}</td></tr>
-                    <tr><td><strong>I.V.A.</strong></td><td class="num">${fmtMoney(ivaTotal)}</td></tr>
-                    <tr class="grand"><td>TOTAL</td><td class="num">${fmtMoney(subtotal + ivaTotal)}</td></tr>
-                  </table>
-                </div>
-              </div>
-
-              <div class="banks"><strong>DEPÓSITOS / TRANSFERENCIA EN CUENTA CORRIENTE:</strong><br/>Provincial: 0108-0096-07-0100157008  |  Venezuela: 0102-0117-95-0000483012</div>
-            </div>
-
-            <div class="bottom-fixed">
-              <div class="terms">
-                <strong>Condiciones:</strong>
-                <ol>
-                  <li>Los precios indicados en esta oferta son válidos hasta la fecha de vencimiento del presente documento.</li>
-                  <li>Las Órdenes de Compra (ODC) recibidas serán consideradas firmes al momento de cumplir con la Forma de pago mencionada en la cotización.</li>
-                  <li>Las ODC deben hacer mención expresa del número y fecha de la cotización, dirección exacta de entrega y forma de despacho o envío.</li>
-                  <li>Si los pagos por concepto de abonos son recibidos extemporáneamente y existen variaciones en precios, el comprador se compromete a pagar las diferencias antes del procesamiento; caso contrario se reembolsará descontando un 1% por gastos administrativos.</li>
-                  <li>BAJO NINGÚN CONCEPTO SE EMITIRÁN FACTURAS COMERCIALES PARA LA TRAMITACIÓN DE ADELANTOS O PAGOS ANTICIPADOS. Dicho documento será emitido únicamente al recibir el abono o adelanto correspondiente.</li>
-                  <li>Los tiempos de entrega son estimados al momento de emitir la cotización y pueden variar dependiendo de la existencia en almacenes o fabricantes.</li>
-                  <li>Productos cotizados "Contra Entrega" ameritan el intercambio del bien o servicio por el instrumento de pago al momento de la entrega; en caso contrario se aplicará 1,5% por gastos de financiamiento y 0,5% adicional por cada día hábil transcurrido.</li>
-                  <li>Con la emisión de la Orden de compra y el pago, el comprador acepta los términos de la presente cotización.</li>
-                </ol>
-              </div>
-
-              <div class="footer-bar">Av. Las Delicias #29, Maracay Edo. Aragua.  |  (0243)-241.78.24  |  Inv.salyater@gmail.com</div>
-            </div>
-          </div>
-        `;
+        paginateItems(h, itemEntries, subtotal, ivaTotal, appEl);
       }
 
       run();
