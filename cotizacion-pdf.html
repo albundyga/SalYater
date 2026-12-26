@@ -14,8 +14,6 @@
         --muted: #5c2b2b;
         --totals-w: 220px;
         --row-gap: 10px;
-        --footer-h: 9mm;
-        --terms-bottom: 11mm;
       }
 
       * {
@@ -26,7 +24,7 @@
 
       @page {
         size: letter;
-        margin: 10mm 10mm 12mm 10mm;
+        margin: 0;
       }
 
       body {
@@ -60,11 +58,19 @@
       .page {
         position: relative;
         width: 215.9mm;
-        min-height: 279.4mm;
+        height: 279.4mm;
         margin: 10px auto 24px;
         background: #fff;
-        padding: 11mm 13mm 16mm;
+        padding: 10mm 12mm 9mm;
         box-shadow: 0 4px 16px rgba(0, 0, 0, .12);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      .page-body {
+        flex: 1 1 auto;
+        min-height: 0;
       }
 
       .header {
@@ -175,12 +181,18 @@
         text-align: center;
       }
 
+      .bottom-stack {
+        margin-top: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+      }
+
       .mid-row {
         display: flex;
         gap: var(--row-gap);
         justify-content: space-between;
         align-items: stretch;
-        margin-bottom: 8px;
       }
 
       .cond-box {
@@ -263,12 +275,6 @@
         padding: 5px 8px;
         background: var(--surface);
         font-size: 10px;
-        margin-bottom: 8px;
-      }
-
-      .terms-anchor {
-        width: 100%;
-        margin-bottom: 8px;
       }
 
       .terms {
@@ -294,7 +300,6 @@
 
       .footer-bar {
         width: 100%;
-        height: var(--footer-h);
         padding-top: 4px;
         border-top: 1.5px solid var(--brand);
         text-align: center;
@@ -324,28 +329,9 @@
         .page {
           margin: 0;
           box-shadow: none;
-          width: auto;
-          min-height: auto;
-          padding: 0 0 58mm 0;
-        }
-
-        .terms-anchor {
-          position: fixed;
-          left: 0;
-          right: 0;
-          bottom: var(--terms-bottom);
-          margin: 0;
-          background: #fff;
-          z-index: 10;
-        }
-
-        .footer-bar {
-          position: fixed;
-          left: 0;
-          right: 0;
-          bottom: 0;
-          margin: 0;
-          z-index: 20;
+          width: 215.9mm;
+          height: 279.4mm;
+          padding: 8mm 10mm 7mm;
         }
       }
     </style>
@@ -412,78 +398,80 @@
 
         document.getElementById("app").innerHTML = `
           <div class="page">
-            <div class="header">
-              <div class="brand">
-                <img
-                  class="brand-banner"
-                  src="./Encabezado%20Plano.png"
-                  alt="INVERSIONES SAL-YATER, C.A. - J-41043158-0"
-                  onerror="this.style.display='none';this.nextElementSibling.style.display='block';"
-                />
-                <div class="brand-fallback">
-                  <h1>INVERSIONES SAL-YATER, C.A.</h1>
-                  <div class="rif">J-41043158-0</div>
-                  <div class="slogan">La Solución a Sus Necesidades</div>
+            <div class="page-body">
+              <div class="header">
+                <div class="brand">
+                  <img
+                    class="brand-banner"
+                    src="./Encabezado%20Plano.png"
+                    alt="INVERSIONES SAL-YATER, C.A. - J-41043158-0"
+                    onerror="this.style.display='none';this.nextElementSibling.style.display='block';"
+                  />
+                  <div class="brand-fallback">
+                    <h1>INVERSIONES SAL-YATER, C.A.</h1>
+                    <div class="rif">J-41043158-0</div>
+                    <div class="slogan">La Solución a Sus Necesidades</div>
+                  </div>
+                </div>
+                <div class="doc-box">
+                  <div class="title">COTIZACIÓN N° ${esc(h.idcotizacion)}</div>
+                  <div class="date"><strong>Fecha:</strong> ${esc(fmtDate(h.fecha) || "N/D")}</div>
                 </div>
               </div>
-              <div class="doc-box">
-                <div class="title">COTIZACIÓN N° ${esc(h.idcotizacion)}</div>
-                <div class="date"><strong>Fecha:</strong> ${esc(fmtDate(h.fecha) || "N/D")}</div>
-              </div>
+
+              <table class="client-grid">
+                <tr><td class="lbl">Señores:</td><td colspan="3"><strong>${esc(h.cliente_nombre || "")}</strong></td></tr>
+                <tr><td class="lbl">Dirección:</td><td colspan="3">${esc(h.cliente_direccion || "")}</td></tr>
+                <tr><td class="lbl">Ciudad:</td><td style="width:36%">${esc(h.cliente_ciudad || "")}</td><td class="lbl">RIF:</td><td style="width:36%">${esc(h.cliente_rif || "")}</td></tr>
+                <tr><td class="lbl">Teléfono:</td><td>${esc(h.cliente_telefono || "")}</td><td class="lbl">Atención:</td><td></td></tr>
+              </table>
+
+              <table class="items">
+                <thead>
+                  <tr>
+                    <th style="width:45%">Descripción</th>
+                    <th style="width:15%">Marca</th>
+                    <th style="width:7%">Cant</th>
+                    <th style="width:7%">Dcto</th>
+                    <th style="width:13%">Precio Unidad</th>
+                    <th style="width:13%">Monto</th>
+                  </tr>
+                </thead>
+                <tbody>${itemRows}</tbody>
+              </table>
             </div>
 
-            <table class="client-grid">
-              <tr><td class="lbl">Señores:</td><td colspan="3"><strong>${esc(h.cliente_nombre || "")}</strong></td></tr>
-              <tr><td class="lbl">Dirección:</td><td colspan="3">${esc(h.cliente_direccion || "")}</td></tr>
-              <tr><td class="lbl">Ciudad:</td><td style="width:36%">${esc(h.cliente_ciudad || "")}</td><td class="lbl">RIF:</td><td style="width:36%">${esc(h.cliente_rif || "")}</td></tr>
-              <tr><td class="lbl">Teléfono:</td><td>${esc(h.cliente_telefono || "")}</td><td class="lbl">Atención:</td><td></td></tr>
-            </table>
-
-            <table class="items">
-              <thead>
-                <tr>
-                  <th style="width:45%">Descripción</th>
-                  <th style="width:15%">Marca</th>
-                  <th style="width:7%">Cant</th>
-                  <th style="width:7%">Dcto</th>
-                  <th style="width:13%">Precio Unidad</th>
-                  <th style="width:13%">Monto</th>
-                </tr>
-              </thead>
-              <tbody>${itemRows}</tbody>
-            </table>
-
-            <div class="mid-row">
-              <div class="cond-box">
-                <table>
-                  <colgroup><col style="width:45%"><col></colgroup>
-                  <tr><td class="lbl">Forma de Pago:</td><td>${esc(h.condiciones || "")}</td></tr>
-                  <tr><td class="lbl">Tiempo de Entrega:</td><td>${esc(h.tiempoentrega || "")}</td></tr>
-                  <tr><td class="lbl">Observaciones:</td><td>${esc(h.observaciones || "")}</td></tr>
-                  <tr><td class="lbl">Elaborado por:</td><td>${esc(h.empleado_nombre || "")}</td></tr>
-                </table>
+            <div class="bottom-stack">
+              <div class="mid-row">
+                <div class="cond-box">
+                  <table>
+                    <colgroup><col style="width:45%"><col></colgroup>
+                    <tr><td class="lbl">Forma de Pago:</td><td>${esc(h.condiciones || "")}</td></tr>
+                    <tr><td class="lbl">Tiempo de Entrega:</td><td>${esc(h.tiempoentrega || "")}</td></tr>
+                    <tr><td class="lbl">Observaciones:</td><td>${esc(h.observaciones || "")}</td></tr>
+                    <tr><td class="lbl">Elaborado por:</td><td>${esc(h.empleado_nombre || "")}</td></tr>
+                  </table>
+                </div>
+                <div class="qr-side">
+                  <img
+                    class="qr-img"
+                    src="./QR.png"
+                    alt="Código QR"
+                    onerror="this.style.display='none';this.nextElementSibling.style.display='block';"
+                  />
+                  <div class="qr-fallback">QR.png</div>
+                </div>
+                <div class="totals-box">
+                  <table>
+                    <tr><td><strong>Subtotal</strong></td><td class="num">${fmtMoney(subtotal)}</td></tr>
+                    <tr><td><strong>I.V.A.</strong></td><td class="num">${fmtMoney(ivaTotal)}</td></tr>
+                    <tr class="grand"><td>TOTAL</td><td class="num">${fmtMoney(subtotal + ivaTotal)}</td></tr>
+                  </table>
+                </div>
               </div>
-              <div class="qr-side">
-                <img
-                  class="qr-img"
-                  src="./QR.png"
-                  alt="Código QR"
-                  onerror="this.style.display='none';this.nextElementSibling.style.display='block';"
-                />
-                <div class="qr-fallback">QR.png</div>
-              </div>
-              <div class="totals-box">
-                <table>
-                  <tr><td><strong>Subtotal</strong></td><td class="num">${fmtMoney(subtotal)}</td></tr>
-                  <tr><td><strong>I.V.A.</strong></td><td class="num">${fmtMoney(ivaTotal)}</td></tr>
-                  <tr class="grand"><td>TOTAL</td><td class="num">${fmtMoney(subtotal + ivaTotal)}</td></tr>
-                </table>
-              </div>
-            </div>
 
-            <div class="banks"><strong>DEPÓSITOS / TRANSFERENCIA EN CUENTA CORRIENTE:</strong><br/>Provincial: 0108-0096-07-0100157008  |  Venezuela: 0102-0117-95-0000483012</div>
+              <div class="banks"><strong>DEPÓSITOS / TRANSFERENCIA EN CUENTA CORRIENTE:</strong><br/>Provincial: 0108-0096-07-0100157008  |  Venezuela: 0102-0117-95-0000483012</div>
 
-            <div class="terms-anchor">
               <div class="terms">
                 <strong>Condiciones:</strong>
                 <ol>
@@ -497,9 +485,9 @@
                   <li>Con la emisión de la Orden de compra y el pago, el comprador acepta los términos de la presente cotización.</li>
                 </ol>
               </div>
-            </div>
 
-            <div class="footer-bar">Av. Las Delicias #29, Maracay Edo. Aragua.  |  (0243)-241.78.24  |  Inv.salyater@gmail.com</div>
+              <div class="footer-bar">Av. Las Delicias #29, Maracay Edo. Aragua.  |  (0243)-241.78.24  |  Inv.salyater@gmail.com</div>
+            </div>
           </div>
         `;
       }
@@ -508,6 +496,9 @@
     </script>
   </body>
 </html>
-```[cite: 8]
+```[cite: 9]
 
-Si en la vista previa de impresión notas que queda un pequeño hueco o un leve roce entre la última fila de `.banks` y `.terms-anchor`, solo ajusta `--terms-bottom` (por ejemplo, de `11mm` a `13mm` o `9mm`) y `padding-bottom` de `.page` en `@media print`.
+### Qué cambió exactamente
+* Se eliminó el `position: fixed` que en impresión/PDF no terminaba de anclar bien `.terms` y `.footer-bar`[cite: 9].
+* Se fijó `.page` a `279.4mm` de alto con `display: flex; flex-direction: column; overflow: hidden;` y se envolvió el contenido superior en `.page-body` para que `.bottom-stack` (`margin-top: auto`) pegue `.footer-bar` al borde inferior de la hoja Carta[cite: 9].
+* Nota de seguridad para cotizaciones muy largas: al tener `height: 279.4mm` + `overflow: hidden`, si en algún momento una cotización supera el alto disponible de una sola hoja, las filas finales se recortarán en lugar de pasar a una página 2[cite: 9].
