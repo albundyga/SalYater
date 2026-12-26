@@ -6,15 +6,15 @@
   <title>Gestión de Pedidos (Preview) — SalYater</title>
   <style>
     :root {
-      --bg: #f4f6f9;
-      --card: #ffffff;
-      --line: #d6dde6;
-      --text: #1c2430;
-      --muted: #5e6b7c;
-      --primary: #0f4c81;
-      --primary-hover: #0b3a63;
-      --danger: #b42318;
-      --ok: #067647;
+      --bg: #141920;
+      --card: #18202b;
+      --line: #2a3748;
+      --text: #e5e7eb;
+      --muted: #94a3b8;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #f87171;
+      --ok: #4ade80;
     }
     * { box-sizing: border-box; }
     body {
@@ -32,14 +32,14 @@
       gap: 8px 12px;
       align-items: center;
       justify-content: space-between;
-      background: var(--card);
-      border: 1px solid var(--line);
+      background: #0e1318;
+      border: 1px solid #263242;
       border-radius: 10px;
       padding: 10px 14px;
       margin-bottom: 12px;
     }
-    .topbar h1 { margin: 0; font-size: 17px; white-space: nowrap; }
-    .topbar h1 span { font-size: 11px; font-weight: 600; color: var(--muted); }
+    .topbar h1 { margin: 0; font-size: 17px; white-space: nowrap; color: #fff; }
+    .topbar h1 span { font-size: 11px; font-weight: 600; color: #93c5fd; }
     .nav-group {
       display: flex;
       gap: 6px;
@@ -67,7 +67,7 @@
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.04em;
-      color: var(--muted);
+      color: #93c5fd;
       margin: 0 0 10px;
     }
     .grid {
@@ -82,13 +82,14 @@
     .col-6 { grid-column: span 6; }
     .col-7 { grid-column: span 7; }
     .col-8 { grid-column: span 8; }
+    .col-9 { grid-column: span 9; }
     .col-12 { grid-column: span 12; }
 
     @media (max-width: 900px) {
-      .col-2, .col-3, .col-4, .col-5, .col-6, .col-7, .col-8 { grid-column: span 6; }
+      .col-2, .col-3, .col-4, .col-5, .col-6, .col-7, .col-8, .col-9 { grid-column: span 6; }
     }
     @media (max-width: 580px) {
-      .col-2, .col-3, .col-4, .col-5, .col-6, .col-7, .col-8 { grid-column: span 12; }
+      .col-2, .col-3, .col-4, .col-5, .col-6, .col-7, .col-8, .col-9 { grid-column: span 12; }
       .topbar { padding: 10px; }
       #pedidoSelect { max-width: 155px; }
     }
@@ -97,34 +98,34 @@
       display: block;
       font-size: 11.5px;
       font-weight: 600;
-      color: var(--muted);
+      color: #cbd5e1;
       margin-bottom: 3px;
     }
     input, select, textarea {
       width: 100%;
       padding: 6.5px 9px;
-      border: 1px solid var(--line);
+      border: 1px solid #3b4a5e;
       border-radius: 6px;
       font: inherit;
       font-size: 13px;
-      background: #fff;
-      color: var(--text);
+      background: #0f151d;
+      color: #fff;
     }
     input[readonly], select:disabled {
-      background: #f1f4f8;
-      color: #3f4b5c;
+      background: #131a24;
+      color: #94a3b8;
       opacity: 1;
     }
-    textarea { min-height: 58px; resize: vertical; }
+    textarea { min-height: 64px; resize: vertical; }
     button, .btn {
       display: inline-flex;
       align-items: center;
       gap: 5px;
       padding: 6.5px 11px;
-      border: 1px solid var(--line);
+      border: 1px solid #3b4a5e;
       border-radius: 6px;
-      background: #fff;
-      color: var(--text);
+      background: #1b2430;
+      color: #fff;
       font: inherit;
       font-size: 12.5px;
       font-weight: 600;
@@ -132,11 +133,11 @@
       text-decoration: none;
       white-space: nowrap;
     }
-    button:hover, .btn:hover { background: #eef2f6; }
+    button:hover, .btn:hover { background: #263242; }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
     .btn-primary:hover { background: var(--primary-hover); }
-    .btn-danger { color: var(--danger); border-color: #f3c4c0; }
+    .btn-danger { color: var(--danger); border-color: #7f1d1d; background: #241518; }
     .btn-sm { padding: 4px 7px; font-size: 11.5px; }
 
     .detail-card { padding: 11px 12px; }
@@ -148,15 +149,15 @@
       font-size: 12px;
     }
     .detail-table th, .detail-table td {
-      border-bottom: 1px solid var(--line);
+      border-bottom: 1px solid #283546;
       padding: 5px 5px;
       text-align: left;
       vertical-align: middle;
     }
     .detail-table th {
       font-size: 11px;
-      color: var(--muted);
-      background: #f8fafc;
+      color: #93c5fd;
+      background: #131a24;
       font-weight: 600;
     }
     .detail-table input { padding: 4px 6px; font-size: 11.5px; }
@@ -173,10 +174,10 @@
       width: 100%;
       padding: 4px 6px;
       font-size: 11.5px;
-      border: 1px solid var(--line);
+      border: 1px solid #3b4a5e;
       border-radius: 6px;
-      background: #fff;
-      color: var(--text);
+      background: #0f151d;
+      color: #fff;
     }
     .prod-menu {
       position: fixed;
@@ -185,9 +186,9 @@
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
       background: var(--card);
-      border: 1px solid var(--primary);
+      border: 1px solid #3b82f6;
       border-radius: 6px;
-      box-shadow: 0 8px 22px rgba(15, 76, 129, 0.16);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
       display: none;
     }
     .prod-menu.open { display: block; }
@@ -195,15 +196,15 @@
       padding: 6px 8px;
       font-size: 11.5px;
       cursor: pointer;
-      border-bottom: 1px solid #eef2f6;
+      border-bottom: 1px solid #263242;
       display: flex;
       justify-content: space-between;
       gap: 8px;
     }
     .prod-opt:last-child { border-bottom: 0; }
-    .prod-opt:hover, .prod-opt.active { background: #eef5fc; }
-    .prod-opt.selected { background: #e1effb; font-weight: 600; }
-    .prod-code { color: var(--muted); font-size: 10.5px; white-space: nowrap; }
+    .prod-opt:hover, .prod-opt.active { background: #1e2d40; }
+    .prod-opt.selected { background: #1d3557; font-weight: 600; }
+    .prod-code { color: #93c5fd; font-size: 10.5px; white-space: nowrap; }
 
     .totals {
       max-width: 290px;
@@ -224,7 +225,8 @@
       border-bottom: 0;
       font-weight: 700;
       font-size: 14px;
-      background: #f0f5fb;
+      background: #132235;
+      color: #fff;
     }
     .footer-actions {
       display: flex;
@@ -240,8 +242,8 @@
       display: none;
       margin-bottom: 10px;
     }
-    .status.ok { display: block; background: #ecfdf3; color: var(--ok); border: 1px solid #abefc6; }
-    .status.err { display: block; background: #fef3f2; color: var(--danger); border: 1px solid #fecdca; }
+    .status.ok { display: block; background: #102a1d; color: var(--ok); border: 1px solid #166534; }
+    .status.err { display: block; background: #2c1418; color: var(--danger); border: 1px solid #991b1b; }
     .hint { font-size: 11px; color: var(--muted); margin-top: 3px; }
     .row-actions { display: flex; gap: 3px; justify-content: flex-end; }
   </style>
@@ -320,14 +322,14 @@
             <label for="tasacambio">Tasa cambio</label>
             <input type="number" id="tasacambio" step="0.0001" min="0.0001" value="1.0000" required />
           </div>
-          <div class="col-3">
+          <div class="col-12">
             <label for="cancelado">Cancelado</label>
             <select id="cancelado">
               <option value="false">No</option>
               <option value="true">Sí</option>
             </select>
           </div>
-          <div class="col-9">
+          <div class="col-12">
             <label for="observaciones">Observaciones</label>
             <textarea id="observaciones" placeholder="Observaciones del pedido/factura..."></textarea>
           </div>
@@ -385,7 +387,7 @@ let clientesMap = new Map();
 let empleados = [];
 let productos = [];
 let pedidoIds = [];
-let mode = "create"; // "create" | "edit"
+let mode = "create";
 let pickerSeq = 0;
 
 const collatorEs = new Intl.Collator("es", { sensitivity: "base", numeric: true });
@@ -502,8 +504,6 @@ async function sb(path, opts = {}) {
   try { return JSON.parse(text); } catch { return text; }
 }
 
-/* ---------------- Caché catálogo + sincronización ---------------- */
-
 function getDirtyMap() {
   try { return JSON.parse(localStorage.getItem(DIRTY_KEY) || "{}"); }
   catch { return {}; }
@@ -605,8 +605,6 @@ function renderEmpleadosSelect(currentEmpId = "") {
   sel.innerHTML = opts.join("");
   if (curStr) sel.value = curStr;
 }
-
-/* ---------------- Combobox de productos ---------------- */
 
 function positionMenu(input, menu) {
   const r = input.getBoundingClientRect();
@@ -909,7 +907,7 @@ function resetToNew() {
   syncClienteInfo();
   addItemRow({});
   updateNavButtons();
-  setStatus("Modo: Nuevo pedido", "ok");
+  showStatus("Modo: Nuevo pedido", "ok");
 }
 
 function applyPedidoData(p, detalles, fallbackNames) {
@@ -931,7 +929,7 @@ function applyPedidoData(p, detalles, fallbackNames) {
   (detalles || []).forEach((d) => addItemRow(d, fallbackNames));
   if (!detalles?.length) addItemRow({});
   updateNavButtons();
-  setStatus(`Editando pedido #${p.idpedido}`, "ok");
+  showStatus(`Editando pedido #${p.idpedido}`, "ok");
 }
 
 async function loadPedido(idpedido, forceRefresh = false) {
@@ -943,7 +941,7 @@ async function loadPedido(idpedido, forceRefresh = false) {
     return;
   }
 
-  setStatus(`Cargando pedido #${idpedido}...`, "ok");
+  showStatus(`Cargando pedido #${idpedido}...`, "ok");
   const [pedidos, detalles, vistaRows] = await Promise.all([
     sb(`pedidos?idpedido=eq.${encodeURIComponent(idpedido)}`),
     sb(`detalles_pedidos?idpedido=eq.${encodeURIComponent(idpedido)}&order=codigo.asc`),
@@ -999,7 +997,7 @@ $("pedidoForm").addEventListener("submit", async (e) => {
   if (!lines.length) return showStatus("Agrega al menos un producto.", "err");
 
   try {
-    setStatus("Guardando...", "ok");
+    showStatus("Guardando...", "ok");
     let idpedido = Number($("idpedido").value);
 
     if (mode === "create") {
@@ -1041,7 +1039,7 @@ $("pedidoForm").addEventListener("submit", async (e) => {
     pedidoCache.delete(String(idpedido));
     await loadPedidoList(idpedido);
     await loadPedido(idpedido, true);
-    setStatus(`Guardado pedido #${idpedido}`, "ok");
+    showStatus(`Guardado pedido #${idpedido}`, "ok");
   } catch (err) {
     console.error(err);
     showStatus(`No se pudo guardar: ${err.message}`, "err");
@@ -1051,7 +1049,11 @@ $("pedidoForm").addEventListener("submit", async (e) => {
 $("idcliente").addEventListener("change", syncClienteInfo);
 $("btnAddItem").addEventListener("click", () => addItemRow({}));
 $("btnNuevo").addEventListener("click", resetToNew);
-$("pedidoSelect").addEventListener("change", (e) => loadPedido(e.target.value));
+$("pedidoSelect").addEventListener("change", async (e) => {
+  const val = e.target.value;
+  updateNavButtons();
+  await loadPedido(val);
+});
 $("btnPrev").addEventListener("click", () => stepPedido(-1));
 $("btnNext").addEventListener("click", () => stepPedido(1));
 
