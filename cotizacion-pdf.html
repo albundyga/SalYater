@@ -41,33 +41,36 @@
     }
     .header {
       display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 14px;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
       border-bottom: 2px solid #0f4c81;
       padding-bottom: 8px;
       margin-bottom: 10px;
     }
     .brand {
-      flex: 1 1 auto;
-      min-width: 0;
+      width: 100%;
     }
     .brand-banner {
       display: block;
       width: 100%;
-      max-width: 540px;
+      max-width: 100%;
       height: auto;
-      max-height: 82px;
+      max-height: 92px;
       object-fit: contain;
-      object-position: left center;
+      object-position: center;
     }
     .brand-fallback { display: none; }
     .brand-fallback h1 { margin: 0; font-size: 18px; color: #0f4c81; }
     .brand-fallback .rif { font-weight: 700; font-size: 12px; margin-top: 2px; }
     .brand-fallback .slogan { font-style: italic; color: #444; font-size: 11px; }
-    .doc-box { text-align: right; white-space: nowrap; }
+    .doc-box {
+      width: 100%;
+      text-align: right;
+      white-space: nowrap;
+    }
     .doc-box .title { font-size: 16px; font-weight: 700; color: #0f4c81; }
-    .doc-box .date { margin-top: 4px; font-size: 11px; }
+    .doc-box .date { margin-top: 3px; font-size: 11px; }
 
     .client-grid {
       width: 100%;
@@ -339,5 +342,3 @@ run();
 </body>
 </html>
 ```[cite: 10, 11]
-
-Un detalle operativo: en GitHub Pages y servidores Linux los nombres de archivo distinguen mayúsculas y minúsculas, así que asegúrate de subir el archivo exactamente como `Encabezado Plano.png` (o renombrarlo a `encabezado-plano.png` y actualizar `src` para evitar problemas con espacios en URLs)[cite: 10, 11].
