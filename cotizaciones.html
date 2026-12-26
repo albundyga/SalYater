@@ -6,15 +6,21 @@
   <title>Cotizaciones | SalYater</title>
   <style>
     :root {
-      --bg: #f4f6f9;
-      --card: #ffffff;
-      --line: #d6dde6;
-      --text: #1c2430;
-      --muted: #5e6b7c;
-      --primary: #0f4c81;
-      --primary-hover: #0b3a63;
-      --danger: #b42318;
-      --ok: #067647;
+      --bg: #0b1117;
+      --card: #121a24;
+      --card-elev: #0f1720;
+      --line: #263445;
+      --text: #e6edf5;
+      --muted: #94a3b8;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #f87171;
+      --danger-bg: rgba(180, 35, 24, 0.16);
+      --danger-line: rgba(248, 113, 113, 0.35);
+      --ok: #4ade80;
+      --ok-bg: rgba(6, 118, 71, 0.22);
+      --ok-line: rgba(74, 222, 128, 0.38);
+      --totals-bg: #162231;
     }
     * { box-sizing: border-box; }
     body {
@@ -28,8 +34,10 @@
     .topbar {
       display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
       justify-content: space-between; margin-bottom: 14px;
+      background: var(--card); border: 1px solid var(--line);
+      border-radius: 10px; padding: 12px 16px;
     }
-    .topbar h1 { margin: 0; font-size: 20px; }
+    .topbar h1 { margin: 0; font-size: 20px; color: var(--text); }
     .nav-group { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .card {
       background: var(--card);
@@ -65,12 +73,17 @@
       border: 1px solid var(--line);
       border-radius: 6px;
       font: inherit;
-      background: #fff;
+      background: var(--card-elev);
       color: var(--text);
     }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.22);
+    }
     input[readonly], textarea[readonly] {
-      background: #f1f4f8;
-      color: #3f4b5c;
+      background: #0d141c;
+      color: #8b9bb0;
     }
     textarea { resize: vertical; min-height: 62px; }
     button, .btn {
@@ -78,17 +91,18 @@
       padding: 8px 14px;
       border: 1px solid var(--line);
       border-radius: 6px;
-      background: #fff;
+      background: var(--card-elev);
       color: var(--text);
       font: inherit;
       font-weight: 600;
       cursor: pointer;
       text-decoration: none;
     }
-    button:hover, .btn:hover { background: #eef2f6; }
+    button:hover, .btn:hover { background: #1b2838; border-color: #394d66; }
     .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
-    .btn-primary:hover { background: var(--primary-hover); }
-    .btn-danger { color: var(--danger); border-color: #f3c4c0; }
+    .btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+    .btn-danger { color: var(--danger); border-color: var(--danger-line); background: var(--danger-bg); }
+    .btn-danger:hover { background: rgba(180, 35, 24, 0.28); }
     .btn-sm { padding: 5px 8px; font-size: 12px; }
     table { width: 100%; border-collapse: collapse; margin-top: 8px; }
     th, td {
@@ -97,7 +111,7 @@
       text-align: left;
       vertical-align: middle;
     }
-    th { font-size: 12px; color: var(--muted); background: #f8fafc; }
+    th { font-size: 12px; color: var(--muted); background: var(--card-elev); }
     td.num, th.num { text-align: right; }
     .totals {
       max-width: 320px;
@@ -106,6 +120,7 @@
       border: 1px solid var(--line);
       border-radius: 8px;
       overflow: hidden;
+      background: var(--card-elev);
     }
     .totals div {
       display: flex; justify-content: space-between;
@@ -116,7 +131,8 @@
       border-bottom: 0;
       font-weight: 700;
       font-size: 15px;
-      background: #f0f5fb;
+      background: var(--totals-bg);
+      color: #fff;
     }
     .status {
       font-size: 13px;
@@ -125,8 +141,8 @@
       display: none;
       margin-bottom: 12px;
     }
-    .status.ok { display: block; background: #ecfdf3; color: var(--ok); border: 1px solid #abefc6; }
-    .status.err { display: block; background: #fef3f2; color: var(--danger); border: 1px solid #fecdca; }
+    .status.ok { display: block; background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok-line); }
+    .status.err { display: block; background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger-line); }
     .hint { font-size: 12px; color: var(--muted); margin-top: 3px; }
     .row-actions { display: flex; gap: 4px; justify-content: flex-end; }
   </style>
@@ -245,7 +261,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./js/config.js";
 
 const CACHE_KEY = "salyater_productos_cache_v1";
 const DIRTY_KEY = "salyater_productos_dirty_v1";
-const CACHE_TTL_MS = 1000 * 60 * 60 * 12; // 12 horas
+const CACHE_TTL_MS = 1000 * 60 * 60 * 12;
 
 let clientes = [];
 let empleados = [];
@@ -263,7 +279,7 @@ const esc = (v) => String(v ?? "")
   .replace(/>/g, "&gt;")
   .replace(/"/g, "&quot;")
   .replace(/'/g, "&#39;");
-
+  
 function fmtMoney(n) {
   return Number(n || 0).toLocaleString("es-VE", {
     minimumFractionDigits: 2,
@@ -300,49 +316,6 @@ function toIsoDate(dmy) {
   }
   return `${m[3]}-${m[2]}-${m[1]}`;
 }
-async function convertirAPedido() {
-  clearStatus();
-  try {
-    if (currentId == null) {
-      throw new Error("Guarda primero la cotización antes de convertirla en pedido.");
-    }
-    const ok = confirm(`¿Generar un pedido a partir de la cotización #${currentId}?`);
-    if (!ok) return;
-
-    const tasaRaw = Number($("tasaPdf")?.value);
-    const p_tasacambio = Number.isFinite(tasaRaw) && tasaRaw > 0 ? tasaRaw : null;
-
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/crear_pedido_desde_cotizacion`, {
-      method: "POST",
-      headers: {
-        apikey: SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        p_idcotizacion: Number(currentId),
-        p_tasacambio
-      })
-    });
-
-    const text = await res.text();
-    if (!res.ok) {
-      let detail = text;
-      try {
-        const j = JSON.parse(text);
-        detail = j.message || j.details || j.hint || text;
-      } catch {}
-      throw new Error(`HTTP ${res.status}: ${detail}`);
-    }
-
-    const data = text ? JSON.parse(text) : null;
-    const idPedido = Array.isArray(data) ? data[0]?.idpedido ?? data[0] : data?.idpedido ?? data;
-    showStatus(`Pedido #${idPedido} generado desde la cotización #${currentId}.`, "ok");
-  } catch (err) {
-    showStatus(err.message, "err");
-  }
-}
-$("btnConvertirPedido").addEventListener("click", convertirAPedido);
 
 async function sb(path, options = {}) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
@@ -367,20 +340,13 @@ async function sb(path, options = {}) {
   return JSON.parse(text);
 }
 
-/* ---------------- Caché local + sincronización bidireccional ---------------- */
-
 function getDirtyMap() {
-  try {
-    return JSON.parse(localStorage.getItem(DIRTY_KEY) || "{}");
-  } catch {
-    return {};
-  }
+  try { return JSON.parse(localStorage.getItem(DIRTY_KEY) || "{}"); }
+  catch { return {}; }
 }
 
 function setDirtyMap(map) {
-  try {
-    localStorage.setItem(DIRTY_KEY, JSON.stringify(map));
-  } catch {}
+  try { localStorage.setItem(DIRTY_KEY, JSON.stringify(map)); } catch {}
   updateSyncBadge();
 }
 
@@ -396,15 +362,11 @@ function loadCache() {
     const raw = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
     if (!raw || !Array.isArray(raw.data)) return null;
     return raw;
-  } catch {
-    return null;
-  }
+  } catch { return null; }
 }
 
 function saveCache(data) {
-  try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), data }));
-  } catch {}
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), data })); } catch {}
 }
 
 function markProductoDirty(prod) {
@@ -444,7 +406,6 @@ async function syncCatalogoBidireccional(forcePull = false) {
   const dirtyMap = getDirtyMap();
   const dirtyList = Object.values(dirtyMap);
 
-  // 1. Subida (Local -> Supabase): UPSERT de productos editados en caché
   if (dirtyList.length) {
     await sb("productos?on_conflict=codigo", {
       method: "POST",
@@ -454,7 +415,6 @@ async function syncCatalogoBidireccional(forcePull = false) {
     setDirtyMap({});
   }
 
-  // 2. Bajada (Supabase -> Local): refrescar si se forzó, hubo cambios o expiró TTL
   const cached = loadCache();
   const expired = !cached || (Date.now() - (cached.ts || 0)) > CACHE_TTL_MS;
 
@@ -468,8 +428,6 @@ async function syncCatalogoBidireccional(forcePull = false) {
   updateSyncBadge();
   return productos;
 }
-
-/* ---------------- UI de cabecera y detalle ---------------- */
 
 function fillSelectOptions(selectId, list, currentValue = "", placeholder = "-- Seleccionar --") {
   const sel = $(selectId);
@@ -754,10 +712,54 @@ async function guardar() {
   }
 }
 
+async function convertirAPedido() {
+  clearStatus();
+  try {
+    if (currentId == null) {
+      throw new Error("Guarda primero la cotización antes de convertirla en pedido.");
+    }
+    const ok = confirm(`¿Generar un pedido a partir de la cotización #${currentId}?`);
+    if (!ok) return;
+
+    const tasaRaw = Number($("tasaPdf")?.value);
+    const p_tasacambio = Number.isFinite(tasaRaw) && tasaRaw > 0 ? tasaRaw : null;
+
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/crear_pedido_desde_cotizacion`, {
+      method: "POST",
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        p_idcotizacion: Number(currentId),
+        p_tasacambio
+      })
+    });
+
+    const text = await res.text();
+    if (!res.ok) {
+      let detail = text;
+      try {
+        const j = JSON.parse(text);
+        detail = j.message || j.details || j.hint || text;
+      } catch {}
+      throw new Error(`HTTP ${res.status}: ${detail}`);
+    }
+
+    const data = text ? JSON.parse(text) : null;
+    const idPedido = Array.isArray(data) ? data[0]?.idpedido ?? data[0] : data?.idpedido ?? data;
+    showStatus(`Pedido #${idPedido} generado desde la cotización #${currentId}.`, "ok");
+  } catch (err) {
+    showStatus(err.message, "err");
+  }
+}
+
 $("idcliente").addEventListener("change", fillClienteReadonly);
 $("btnAddRow").addEventListener("click", () => addRow());
 $("btnNueva").addEventListener("click", startNueva);
 $("btnGuardar").addEventListener("click", guardar);
+$("btnConvertirPedido").addEventListener("click", convertirAPedido);
 $("selCotizacion").addEventListener("change", (e) => loadCotizacion(e.target.value));
 
 $("btnSyncCatalog").addEventListener("click", async () => {
