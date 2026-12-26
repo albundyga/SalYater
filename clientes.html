@@ -30,7 +30,7 @@
       font-size: 14px;
       color-scheme: dark;
     }
-    .wrap { max-width: 1180px; margin: 20px auto; padding: 0 16px 40px; }
+    .wrap { max-width: 1180px; margin: 20px auto; padding: 0 14px 44px; }
     .topbar {
       display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
       justify-content: space-between; margin-bottom: 14px;
@@ -54,6 +54,14 @@
       color: var(--muted);
       margin: 0 0 12px;
     }
+    .picker-row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: center;
+      margin-top: 10px;
+    }
+    .picker-row select { min-width: 0; }
     .grid {
       display: grid;
       grid-template-columns: repeat(12, 1fr);
@@ -62,11 +70,13 @@
     .col-2 { grid-column: span 2; }
     .col-3 { grid-column: span 3; }
     .col-4 { grid-column: span 4; }
+    .col-5 { grid-column: span 5; }
     .col-6 { grid-column: span 6; }
+    .col-7 { grid-column: span 7; }
     .col-8 { grid-column: span 8; }
     .col-12 { grid-column: span 12; }
     @media (max-width: 860px) {
-      .col-2,.col-3,.col-4,.col-6,.col-8 { grid-column: span 12; }
+      .col-2,.col-3,.col-4,.col-5,.col-6,.col-7,.col-8 { grid-column: span 12; }
     }
     label {
       display: block;
@@ -84,6 +94,11 @@
       background: var(--card-elev);
       color: var(--text);
     }
+    input.code-5 {
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-weight: 700;
+    }
     input:focus, select:focus {
       outline: none;
       border-color: var(--primary);
@@ -94,8 +109,8 @@
       color: #8b9bb0;
     }
     button, .btn {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 8px 14px;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 8px 12px;
       border: 1px solid var(--line);
       border-radius: 6px;
       background: var(--card-elev);
@@ -104,6 +119,7 @@
       font-weight: 600;
       cursor: pointer;
       text-decoration: none;
+      white-space: nowrap;
     }
     button:hover, .btn:hover { background: #1b2838; border-color: #394d66; }
     .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
@@ -126,11 +142,9 @@
     <div class="topbar">
       <h1>Clientes — SalYater</h1>
       <div class="nav-group">
-        <button id="btnPrev" type="button" title="Anterior">◀</button>
-        <select id="selCliente" style="min-width:240px"></select>
-        <button id="btnNext" type="button" title="Siguiente">▶</button>
         <button id="btnNuevo" type="button" class="btn-primary">+ Nuevo cliente</button>
         <button id="btnRecargar" type="button">↻ Recargar</button>
+        <a class="btn" href="./index.html">Inicio</a>
         <a class="btn" href="./cotizaciones.html">Cotizaciones</a>
         <span id="modoBadge" class="hint"></span>
       </div>
@@ -140,45 +154,28 @@
 
     <div class="card">
       <div class="section-title">Buscar rápido</div>
-      <div class="grid">
-        <div class="col-12">
-          <input id="txtBuscar" type="search" placeholder="Filtrar por ID, compañía, RIF o contacto..." />
-        </div>
+      <input id="txtBuscar" type="search" placeholder="Filtrar por código (5 letras), compañía, RIF o contacto..." />
+      <div class="picker-row">
+        <button id="btnPrev" type="button" title="Anterior" aria-label="Anterior">◀</button>
+        <select id="selCliente" aria-label="Seleccionar cliente"></select>
+        <button id="btnNext" type="button" title="Siguiente" aria-label="Siguiente">▶</button>
       </div>
     </div>
 
     <div class="card">
       <div class="section-title">Identificación y fiscalidad</div>
       <div class="grid">
-        <div class="col-3">
+        <div class="col-2">
           <label for="idcliente">ID Cliente *</label>
-          <input id="idcliente" type="text" maxlength="20" placeholder="Ej. LACAR" />
+          <input id="idcliente" class="code-5" type="text" maxlength="5" placeholder="LACAR" />
         </div>
-        <div class="col-5">
+        <div class="col-7">
           <label for="nombrecompania">Nombre / Compañía *</label>
           <input id="nombrecompania" type="text" placeholder="Razón social" />
         </div>
-        <div class="col-2">
+        <div class="col-3">
           <label for="rif">RIF</label>
           <input id="rif" type="text" placeholder="J-00000000-0" />
-        </div>
-        <div class="col-2">
-          <label for="nit">NIT</label>
-          <input id="nit" type="text" />
-        </div>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="section-title">Contacto y ubicación</div>
-      <div class="grid">
-        <div class="col-6">
-          <label for="nombrecontacto">Nombre de contacto</label>
-          <input id="nombrecontacto" type="text" />
-        </div>
-        <div class="col-6">
-          <label for="cargocontacto">Cargo de contacto</label>
-          <input id="cargocontacto" type="text" />
         </div>
 
         <div class="col-12">
@@ -201,6 +198,20 @@
         <div class="col-2">
           <label for="pais">País</label>
           <input id="pais" type="text" placeholder="Venezuela" />
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">Contacto y comunicación</div>
+      <div class="grid">
+        <div class="col-6">
+          <label for="nombrecontacto">Nombre de contacto</label>
+          <input id="nombrecontacto" type="text" />
+        </div>
+        <div class="col-6">
+          <label for="cargocontacto">Cargo de contacto</label>
+          <input id="cargocontacto" type="text" />
         </div>
 
         <div class="col-3">
@@ -243,11 +254,11 @@ let currentId = null;
 const $ = (id) => document.getElementById(id);
 
 const esc = (v) => String(v ?? "")
-  .replace(/&/g, "&amp;")
-  .replace(/</g, "&lt;")
-  .replace(/>/g, "&gt;")
-  .replace(/"/g, "&quot;")
-  .replace(/'/g, "&#39;");
+  .replace(/&/g, "&")
+  .replace(/</g, "<")
+  .replace(/>/g, ">")
+  .replace(/"/g, """)
+  .replace(/'/g, "'");
 
 function showStatus(msg, type = "ok") {
   const el = $("status");
@@ -313,6 +324,7 @@ function applyFilter() {
 
 function fillForm(c = {}) {
   for (const k of FIELDS) {
+    if (k === "nit") continue;
     $(k).value = c[k] ?? "";
   }
 }
@@ -354,9 +366,14 @@ function startNuevo() {
 function readPayload() {
   const payload = {};
   for (const k of FIELDS) {
+    if (k === "nit") {
+      payload.nit = null;
+      continue;
+    }
     const val = $(k).value.trim();
     payload[k] = val === "" ? null : val;
   }
+  if (payload.idcliente) payload.idcliente = payload.idcliente.toUpperCase();
   if (!payload.idcliente) throw new Error("El campo ID Cliente es obligatorio.");
   if (!payload.nombrecompania) throw new Error("El campo Nombre / Compañía es obligatorio.");
   return payload;
