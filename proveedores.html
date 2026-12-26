@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Proveedores | SalYater</title>
+  <style>
+    :root {
+      --bg: #0b1117;
+      --card: #121a24;
+      --card-elev: #0f1720;
+      --line: #263445;
+      --text: #e6edf5;
+      --muted: #94a3b8;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #f87171;
+      --danger-bg: rgba(180, 35, 24, 0.16);
+      --danger-line: rgba(248, 113, 113, 0.35);
+      --ok: #4ade80;
+      --ok-bg: rgba(6, 118, 71, 0.22);
+      --ok-line: rgba(74, 222, 128, 0.38);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      color-scheme: dark;
+    }
+    .wrap { max-width: 1180px; margin: 20px auto; padding: 0 16px 40px; }
+    .topbar {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+      justify-content: space-between; margin-bottom: 14px;
+      background: var(--card); border: 1px solid var(--line);
+      border-radius: 10px; padding: 12px 16px;
+    }
+    .topbar h1 { margin: 0; font-size: 20px; color: var(--text); }
+    .nav-group { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0 0 12px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 12px;
+    }
+    .col-3 { grid-column: span 3; }
+    .col-4 { grid-column: span 4; }
+    .col-6 { grid-column: span 6; }
+    .col-8 { grid-column: span 8; }
+    .col-12 { grid-column: span 12; }
+    @media (max-width: 860px) {
+      .col-3,.col-4,.col-6,.col-8 { grid-column: span 12; }
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      font: inherit;
+      background: var(--card-elev);
+      color: var(--text);
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.22);
+    }
+    input[readonly] {
+      background: #0d141c;
+      color: #8b9bb0;
+    }
+    textarea { resize: vertical; min-height: 70px; }
+    button, .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 14px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--card-elev);
+      color: var(--text);
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    button:hover, .btn:hover { background: #1b2838; border-color: #394d66; }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+    .status {
+      font-size: 13px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      display: none;
+      margin-bottom: 12px;
+    }
+    .status.ok { display: block; background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok-line); }
+    .status.err { display: block; background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger-line); }
+    .hint { font-size: 12px; color: var(--muted); }
+    .actions-bar { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <h1>Proveedores — SalYater</h1>
+      <div class="nav-group">
+        <button id="btnPrev" type="button" title="Anterior">◀</button>
+        <select id="selProveedor" style="min-width:250px"></select>
+        <button id="btnNext" type="button" title="Siguiente">▶</button>
+        <button id="btnNuevo" type="button" class="btn-primary">+ Nuevo proveedor</button>
+        <button id="btnRecargar" type="button">↻ Recargar</button>
+        <a class="btn" href="./clientes.html">Clientes</a>
+        <a class="btn" href="./cotizaciones.html">Cotizaciones</a>
+        <span id="modoBadge" class="hint"></span>
+      </div>
+    </div>
+
+    <div id="status" class="status"></div>
+
+    <div class="card">
+      <div class="section-title">Buscar rápido</div>
+      <div class="grid">
+        <div class="col-12">
+          <input id="txtBuscar" type="search" placeholder="Filtrar por compañía, contacto, ciudad, banco o correo..." />
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">Identificación y contacto</div>
+      <div class="grid">
+        <div class="col-6">
+          <label for="nombrecompania">Nombre / Compañía (PK) *</label>
+          <input id="nombrecompania" type="text" placeholder="Razón social del proveedor" />
+        </div>
+        <div class="col-6">
+          <label for="contacto">Contacto</label>
+          <input id="contacto" type="text" placeholder="Persona de contacto" />
+        </div>
+
+        <div class="col-4">
+          <label for="telefono">Teléfono</label>
+          <input id="telefono" type="text" />
+        </div>
+        <div class="col-4">
+          <label for="fax">Fax</label>
+          <input id="fax" type="text" />
+        </div>
+        <div class="col-4">
+          <label for="email">Correo electrónico</label>
+          <input id="email" type="email" />
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">Ubicación</div>
+      <div class="grid">
+        <div class="col-12">
+          <label for="direccion">Dirección</label>
+          <input id="direccion" type="text" />
+        </div>
+        <div class="col-6">
+          <label for="ciudad">Ciudad</label>
+          <input id="ciudad" type="text" />
+        </div>
+        <div class="col-6">
+          <label for="pais">País</label>
+          <input id="pais" type="text" placeholder="Venezuela" />
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">Datos bancarios y notas</div>
+      <div class="grid">
+        <div class="col-6">
+          <label for="banco">Banco</label>
+          <input id="banco" type="text" placeholder="Ej. Banco de Venezuela / Provincial" />
+        </div>
+        <div class="col-6">
+          <label for="cuenta">Cuenta</label>
+          <input id="cuenta" type="text" placeholder="Número de cuenta o IBAN" />
+        </div>
+        <div class="col-12">
+          <label for="notas">Notas</label>
+          <textarea id="notas" placeholder="Observaciones, condiciones comerciales o referencias..."></textarea>
+        </div>
+      </div>
+
+      <div class="actions-bar">
+        <button id="btnGuardar" type="button" class="btn-primary">Guardar proveedor</button>
+      </div>
+    </div>
+  </div>
+
+<script type="module">
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./js/config.js";
+
+const FIELDS = [
+  "nombrecompania", "contacto", "direccion", "ciudad", "pais",
+  "telefono", "fax", "email", "notas", "cuenta", "banco"
+];
+
+let allProveedores = [];
+let filteredProveedores = [];
+let currentId = null;
+
+const $ = (id) => document.getElementById(id);
+
+const esc = (v) => String(v ?? "")
+  .replace(/&/g, "&")
+  .replace(/</g, "<")
+  .replace(/>/g, ">")
+  .replace(/"/g, """)
+  .replace(/'/g, "'");
+
+function showStatus(msg, type = "ok") {
+  const el = $("status");
+  el.textContent = msg;
+  el.className = "status " + type;
+}
+
+function clearStatus() {
+  $("status").className = "status";
+  $("status").textContent = "";
+}
+
+function updateModoBadge() {
+  $("modoBadge").textContent = currentId === null
+    ? "Modo: Nuevo proveedor"
+    : `Editando: ${currentId} (${allProveedores.length} reg.)`;
+}
+
+async function sb(path, options = {}) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    ...options,
+    headers: {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+      "Content-Type": "application/json",
+      ...(options.headers || {})
+    }
+  });
+  const text = await res.text();
+  if (!res.ok) {
+    let detail = text;
+    try {
+      const j = JSON.parse(text);
+      detail = j.message || j.details || j.hint || text;
+    } catch {}
+    throw new Error(`HTTP ${res.status}: ${detail}`);
+  }
+  return text ? JSON.parse(text) : null;
+}
+
+function renderSelect() {
+  const sel = $("selProveedor");
+  sel.innerHTML = filteredProveedores
+    .map(p => `<option value="${esc(p.nombrecompania)}">${esc(p.nombrecompania)}</option>`)
+    .join("");
+  if (currentId != null && filteredProveedores.some(p => p.nombrecompania === currentId)) {
+    sel.value = currentId;
+  }
+}
+
+function applyFilter() {
+  const q = $("txtBuscar").value.trim().toLowerCase();
+  if (!q) {
+    filteredProveedores = [...allProveedores];
+  } else {
+    filteredProveedores = allProveedores.filter(p =>
+      [p.nombrecompania, p.contacto, p.ciudad, p.pais, p.banco, p.email]
+        .some(v => String(v ?? "").toLowerCase().includes(q))
+    );
+  }
+  renderSelect();
+}
+
+function fillForm(p = {}) {
+  for (const k of FIELDS) {
+    $(k).value = p[k] ?? "";
+  }
+}
+
+function setEditMode(isNew) {
+  currentId = isNew ? null : $("nombrecompania").value;
+  $("nombrecompania").readOnly = !isNew;
+  updateModoBadge();
+}
+
+async function loadProveedores(selectId = null) {
+  const cols = FIELDS.join(",");
+  const rows = await sb(`proveedores?select=${cols}&order=nombrecompania.asc`);
+  allProveedores = rows || [];
+  applyFilter();
+
+  const target = selectId ?? currentId ?? filteredProveedores[0]?.nombrecompania ?? null;
+  if (target) {
+    const found = allProveedores.find(p => p.nombrecompania === target);
+    if (found) {
+      fillForm(found);
+      currentId = found.nombrecompania;
+      setEditMode(false);
+      $("selProveedor").value = found.nombrecompania;
+      return;
+    }
+  }
+  startNuevo();
+}
+
+function startNuevo() {
+  clearStatus();
+  fillForm({ pais: "Venezuela" });
+  currentId = null;
+  setEditMode(true);
+  $("nombrecompania").focus();
+}
+
+function readPayload() {
+  const payload = {};
+  for (const k of FIELDS) {
+    const val = $(k).value.trim();
+    payload[k] = val === "" ? null : val;
+  }
+  if (!payload.nombrecompania) {
+    throw new Error("El campo Nombre / Compañía es obligatorio.");
+  }
+  return payload;
+}
+
+async function guardar() {
+  clearStatus();
+  try {
+    const payload = readPayload();
+
+    if (currentId === null) {
+      await sb("proveedores", {
+        method: "POST",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify(payload)
+      });
+      await loadProveedores(payload.nombrecompania);
+      showStatus(`Proveedor "${payload.nombrecompania}" creado.`, "ok");
+    } else {
+      const { nombrecompania, ...changes } = payload;
+      await sb(`proveedores?nombrecompania=eq.${encodeURIComponent(currentId)}`, {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify(changes)
+      });
+      await loadProveedores(currentId);
+      showStatus(`Proveedor "${currentId}" actualizado.`, "ok");
+    }
+  } catch (err) {
+    showStatus(err.message, "err");
+  }
+}
+
+$("txtBuscar").addEventListener("input", applyFilter);
+$("selProveedor").addEventListener("change", (e) => {
+  const found = allProveedores.find(p => p.nombrecompania === e.target.value);
+  if (!found) return;
+  clearStatus();
+  fillForm(found);
+  currentId = found.nombrecompania;
+  setEditMode(false);
+});
+$("btnNuevo").addEventListener("click", startNuevo);
+$("btnGuardar").addEventListener("click", guardar);
+$("btnRecargar").addEventListener("click", async () => {
+  try {
+    await loadProveedores(currentId);
+    showStatus("Proveedores recargados desde Supabase.", "ok");
+  } catch (err) {
+    showStatus(err.message, "err");
+  }
+});
+$("btnPrev").addEventListener("click", () => {
+  const idx = filteredProveedores.findIndex(p => p.nombrecompania === currentId);
+  if (idx > 0) {
+    const prev = filteredProveedores[idx - 1];
+    fillForm(prev);
+    currentId = prev.nombrecompania;
+    setEditMode(false);
+    renderSelect();
+  }
+});
+$("btnNext").addEventListener("click", () => {
+  const idx = filteredProveedores.findIndex(p => p.nombrecompania === currentId);
+  if (idx >= 0 && idx < filteredProveedores.length - 1) {
+    const next = filteredProveedores[idx + 1];
+    fillForm(next);
+    currentId = next.nombrecompania;
+    setEditMode(false);
+    renderSelect();
+  }
+});
+
+(async () => {
+  try {
+    const qsId = new URLSearchParams(location.search).get("nombrecompania");
+    await loadProveedores(qsId);
+  } catch (err) {
+    showStatus(err.message, "err");
+  }
+})();
+</script>
+</body>
+</html>

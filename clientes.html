@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Clientes | SalYater</title>
+  <style>
+    :root {
+      --bg: #0b1117;
+      --card: #121a24;
+      --card-elev: #0f1720;
+      --line: #263445;
+      --text: #e6edf5;
+      --muted: #94a3b8;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #f87171;
+      --danger-bg: rgba(180, 35, 24, 0.16);
+      --danger-line: rgba(248, 113, 113, 0.35);
+      --ok: #4ade80;
+      --ok-bg: rgba(6, 118, 71, 0.22);
+      --ok-line: rgba(74, 222, 128, 0.38);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      color-scheme: dark;
+    }
+    .wrap { max-width: 1180px; margin: 20px auto; padding: 0 16px 40px; }
+    .topbar {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+      justify-content: space-between; margin-bottom: 14px;
+      background: var(--card); border: 1px solid var(--line);
+      border-radius: 10px; padding: 12px 16px;
+    }
+    .topbar h1 { margin: 0; font-size: 20px; color: var(--text); }
+    .nav-group { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0 0 12px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 12px;
+    }
+    .col-2 { grid-column: span 2; }
+    .col-3 { grid-column: span 3; }
+    .col-4 { grid-column: span 4; }
+    .col-6 { grid-column: span 6; }
+    .col-8 { grid-column: span 8; }
+    .col-12 { grid-column: span 12; }
+    @media (max-width: 860px) {
+      .col-2,.col-3,.col-4,.col-6,.col-8 { grid-column: span 12; }
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    input, select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      font: inherit;
+      background: var(--card-elev);
+      color: var(--text);
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.22);
+    }
+    input[readonly] {
+      background: #0d141c;
+      color: #8b9bb0;
+    }
+    button, .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 14px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--card-elev);
+      color: var(--text);
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    button:hover, .btn:hover { background: #1b2838; border-color: #394d66; }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+    .status {
+      font-size: 13px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      display: none;
+      margin-bottom: 12px;
+    }
+    .status.ok { display: block; background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok-line); }
+    .status.err { display: block; background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger-line); }
+    .hint { font-size: 12px; color: var(--muted); }
+    .actions-bar { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <h1>Clientes — SalYater</h1>
+      <div class="nav-group">
+        <button id="btnPrev" type="button" title="Anterior">◀</button>
+        <select id="selCliente" style="min-width:240px"></select>
+        <button id="btnNext" type="button" title="Siguiente">▶</button>
+        <button id="btnNuevo" type="button" class="btn-primary">+ Nuevo cliente</button>
+        <button id="btnRecargar" type="button">↻ Recargar</button>
+        <a class="btn" href="./cotizaciones.html">Cotizaciones</a>
+        <span id="modoBadge" class="hint"></span>
+      </div>
+    </div>
+
+    <div id="status" class="status"></div>
+
+    <div class="card">
+      <div class="section-title">Buscar rápido</div>
+      <div class="grid">
+        <div class="col-12">
+          <input id="txtBuscar" type="search" placeholder="Filtrar por ID, compañía, RIF o contacto..." />
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">Identificación y fiscalidad</div>
+      <div class="grid">
+        <div class="col-3">
+          <label for="idcliente">ID Cliente *</label>
+          <input id="idcliente" type="text" maxlength="20" placeholder="Ej. LACAR" />
+        </div>
+        <div class="col-5">
+          <label for="nombrecompania">Nombre / Compañía *</label>
+          <input id="nombrecompania" type="text" placeholder="Razón social" />
+        </div>
+        <div class="col-2">
+          <label for="rif">RIF</label>
+          <input id="rif" type="text" placeholder="J-00000000-0" />
+        </div>
+        <div class="col-2">
+          <label for="nit">NIT</label>
+          <input id="nit" type="text" />
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">Contacto y ubicación</div>
+      <div class="grid">
+        <div class="col-6">
+          <label for="nombrecontacto">Nombre de contacto</label>
+          <input id="nombrecontacto" type="text" />
+        </div>
+        <div class="col-6">
+          <label for="cargocontacto">Cargo de contacto</label>
+          <input id="cargocontacto" type="text" />
+        </div>
+
+        <div class="col-12">
+          <label for="direccion">Dirección</label>
+          <input id="direccion" type="text" />
+        </div>
+
+        <div class="col-4">
+          <label for="ciudad">Ciudad</label>
+          <input id="ciudad" type="text" />
+        </div>
+        <div class="col-4">
+          <label for="region">Región / Estado</label>
+          <input id="region" type="text" />
+        </div>
+        <div class="col-2">
+          <label for="codpostal">Código postal</label>
+          <input id="codpostal" type="text" />
+        </div>
+        <div class="col-2">
+          <label for="pais">País</label>
+          <input id="pais" type="text" placeholder="Venezuela" />
+        </div>
+
+        <div class="col-3">
+          <label for="telefono">Teléfono</label>
+          <input id="telefono" type="text" />
+        </div>
+        <div class="col-3">
+          <label for="fax">Fax</label>
+          <input id="fax" type="text" />
+        </div>
+        <div class="col-3">
+          <label for="email">Correo electrónico</label>
+          <input id="email" type="email" />
+        </div>
+        <div class="col-3">
+          <label for="url">Sitio web (URL)</label>
+          <input id="url" type="url" placeholder="https://..." />
+        </div>
+      </div>
+
+      <div class="actions-bar">
+        <button id="btnGuardar" type="button" class="btn-primary">Guardar cliente</button>
+      </div>
+    </div>
+  </div>
+
+<script type="module">
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./js/config.js";
+
+const FIELDS = [
+  "idcliente", "nombrecompania", "nombrecontacto", "cargocontacto",
+  "direccion", "ciudad", "region", "codpostal", "pais",
+  "telefono", "fax", "rif", "nit", "email", "url"
+];
+
+let allClientes = [];
+let filteredClientes = [];
+let currentId = null;
+
+const $ = (id) => document.getElementById(id);
+
+const esc = (v) => String(v ?? "")
+  .replace(/&/g, "&")
+  .replace(/</g, "<")
+  .replace(/>/g, ">")
+  .replace(/"/g, """)
+  .replace(/'/g, "'");
+
+function showStatus(msg, type = "ok") {
+  const el = $("status");
+  el.textContent = msg;
+  el.className = "status " + type;
+}
+
+function clearStatus() {
+  $("status").className = "status";
+  $("status").textContent = "";
+}
+
+function updateModoBadge() {
+  $("modoBadge").textContent = currentId === null
+    ? "Modo: Nuevo cliente"
+    : `Editando: ${currentId} (${allClientes.length} reg.)`;
+}
+
+async function sb(path, options = {}) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    ...options,
+    headers: {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+      "Content-Type": "application/json",
+      ...(options.headers || {})
+    }
+  });
+  const text = await res.text();
+  if (!res.ok) {
+    let detail = text;
+    try {
+      const j = JSON.parse(text);
+      detail = j.message || j.details || j.hint || text;
+    } catch {}
+    throw new Error(`HTTP ${res.status}: ${detail}`);
+  }
+  return text ? JSON.parse(text) : null;
+}
+
+function renderSelect() {
+  const sel = $("selCliente");
+  sel.innerHTML = filteredClientes
+    .map(c => `<option value="${esc(c.idcliente)}">${esc(c.nombrecompania)} (${esc(c.idcliente)})</option>`)
+    .join("");
+  if (currentId != null && filteredClientes.some(c => c.idcliente === currentId)) {
+    sel.value = currentId;
+  }
+}
+
+function applyFilter() {
+  const q = $("txtBuscar").value.trim().toLowerCase();
+  if (!q) {
+    filteredClientes = [...allClientes];
+  } else {
+    filteredClientes = allClientes.filter(c =>
+      [c.idcliente, c.nombrecompania, c.rif, c.nombrecontacto, c.ciudad]
+        .some(v => String(v ?? "").toLowerCase().includes(q))
+    );
+  }
+  renderSelect();
+}
+
+function fillForm(c = {}) {
+  for (const k of FIELDS) {
+    $(k).value = c[k] ?? "";
+  }
+}
+
+function setEditMode(isNew) {
+  currentId = isNew ? null : $("idcliente").value;
+  $("idcliente").readOnly = !isNew;
+  updateModoBadge();
+}
+
+async function loadClientes(selectId = null) {
+  const cols = FIELDS.join(",");
+  const rows = await sb(`clientes?select=${cols}&order=nombrecompania.asc`);
+  allClientes = rows || [];
+  applyFilter();
+
+  const target = selectId ?? currentId ?? filteredClientes[0]?.idcliente ?? null;
+  if (target) {
+    const found = allClientes.find(c => c.idcliente === target);
+    if (found) {
+      fillForm(found);
+      currentId = found.idcliente;
+      setEditMode(false);
+      $("selCliente").value = found.idcliente;
+      return;
+    }
+  }
+  startNuevo();
+}
+
+function startNuevo() {
+  clearStatus();
+  fillForm({ pais: "Venezuela" });
+  currentId = null;
+  setEditMode(true);
+  $("idcliente").focus();
+}
+
+function readPayload() {
+  const payload = {};
+  for (const k of FIELDS) {
+    const val = $(k).value.trim();
+    payload[k] = val === "" ? null : val;
+  }
+  if (!payload.idcliente) throw new Error("El campo ID Cliente es obligatorio.");
+  if (!payload.nombrecompania) throw new Error("El campo Nombre / Compañía es obligatorio.");
+  return payload;
+}
+
+async function guardar() {
+  clearStatus();
+  try {
+    const payload = readPayload();
+
+    if (currentId === null) {
+      await sb("clientes", {
+        method: "POST",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify(payload)
+      });
+      await loadClientes(payload.idcliente);
+      showStatus(`Cliente "${payload.nombrecompania}" (${payload.idcliente}) creado.`, "ok");
+    } else {
+      const { idcliente, ...changes } = payload;
+      await sb(`clientes?idcliente=eq.${encodeURIComponent(currentId)}`, {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify(changes)
+      });
+      await loadClientes(currentId);
+      showStatus(`Cliente "${payload.nombrecompania}" (${currentId}) actualizado.`, "ok");
+    }
+  } catch (err) {
+    showStatus(err.message, "err");
+  }
+}
+
+$("txtBuscar").addEventListener("input", applyFilter);
+$("selCliente").addEventListener("change", (e) => {
+  const found = allClientes.find(c => c.idcliente === e.target.value);
+  if (!found) return;
+  clearStatus();
+  fillForm(found);
+  currentId = found.idcliente;
+  setEditMode(false);
+});
+$("btnNuevo").addEventListener("click", startNuevo);
+$("btnGuardar").addEventListener("click", guardar);
+$("btnRecargar").addEventListener("click", async () => {
+  try {
+    await loadClientes(currentId);
+    showStatus("Clientes recargados desde Supabase.", "ok");
+  } catch (err) {
+    showStatus(err.message, "err");
+  }
+});
+$("btnPrev").addEventListener("click", () => {
+  const idx = filteredClientes.findIndex(c => c.idcliente === currentId);
+  if (idx > 0) {
+    const prev = filteredClientes[idx - 1];
+    fillForm(prev);
+    currentId = prev.idcliente;
+    setEditMode(false);
+    renderSelect();
+  }
+});
+$("btnNext").addEventListener("click", () => {
+  const idx = filteredClientes.findIndex(c => c.idcliente === currentId);
+  if (idx >= 0 && idx < filteredClientes.length - 1) {
+    const next = filteredClientes[idx + 1];
+    fillForm(next);
+    currentId = next.idcliente;
+    setEditMode(false);
+    renderSelect();
+  }
+});
+
+(async () => {
+  try {
+    const qsId = new URLSearchParams(location.search).get("idcliente");
+    await loadClientes(qsId);
+  } catch (err) {
+    showStatus(err.message, "err");
+  }
+})();
+</script>
+</body>
+</html>

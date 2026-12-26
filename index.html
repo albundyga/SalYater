@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Panel Principal | SalYater</title>
+  <style>
+    :root {
+      --bg: #0b1117;
+      --card: #121a24;
+      --card-elev: #0f1720;
+      --line: #263445;
+      --text: #e6edf5;
+      --muted: #94a3b8;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --ok: #4ade80;
+      --ok-bg: rgba(6, 118, 71, 0.22);
+      --ok-line: rgba(74, 222, 128, 0.38);
+      --err: #f87171;
+      --err-bg: rgba(180, 35, 24, 0.16);
+      --err-line: rgba(248, 113, 113, 0.35);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      color-scheme: dark;
+    }
+    .wrap { max-width: 1120px; margin: 28px auto; padding: 0 16px 48px; }
+    .topbar {
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+      justify-content: space-between;
+      background: var(--card); border: 1px solid var(--line);
+      border-radius: 12px; padding: 16px 20px; margin-bottom: 18px;
+    }
+    .topbar h1 { margin: 0; font-size: 22px; }
+    .topbar p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: var(--card-elev); border: 1px solid var(--line); color: var(--muted);
+    }
+    .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok); }
+    .pill.err { background: var(--err-bg); border-color: var(--err-line); color: var(--err); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .tile {
+      display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+      background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+      padding: 18px; text-decoration: none; color: var(--text);
+      transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+    .tile:hover {
+      transform: translateY(-2px);
+      border-color: var(--primary);
+      background: #15202d;
+    }
+    .tile-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .tile-title { font-size: 17px; font-weight: 700; margin: 0; }
+    .tile-file {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px; color: var(--muted);
+      background: var(--card-elev); border: 1px solid var(--line);
+      padding: 2px 7px; border-radius: 6px;
+    }
+    .tile-desc { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+    .tile-cta {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-weight: 600; font-size: 13px; color: #93c5fd;
+    }
+    .footer {
+      margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line);
+      display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between;
+      color: var(--muted); font-size: 12px;
+    }
+    .footer a { color: var(--muted); text-decoration: none; }
+    .footer a:hover { color: var(--text); text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <h1>SalYater — Gestión Comercial</h1>
+        <p>Inversiones Sal-Yater, C.A. · Acceso rápido a módulos operativos</p>
+      </div>
+      <div id="connPill" class="pill">Verificando conexión...</div>
+    </div>
+
+    <div class="grid">
+      <a class="tile" href="./cotizaciones.html">
+        <div>
+          <div class="tile-top">
+            <h2 class="tile-title">Cotizaciones</h2>
+            <span class="tile-file">cotizaciones.html</span>
+          </div>
+          <p class="tile-desc">Crear, editar y consultar cotizaciones, imprimir PDF y convertir propuestas aceptadas en pedidos.</p>
+        </div>
+        <span class="tile-cta">Abrir cotizaciones →</span>
+      </a>
+
+      <a class="tile" href="./pedidos.html">
+        <div>
+          <div class="tile-top">
+            <h2 class="tile-title">Pedidos</h2>
+            <span class="tile-file">pedidos.html</span>
+          </div>
+          <p class="tile-desc">Seguimiento de pedidos generados, estatus de cancelación, factura, tasa de cambio y detalle.</p>
+        </div>
+        <span class="tile-cta">Abrir pedidos →</span>
+      </a>
+
+      <a class="tile" href="./clientes.html">
+        <div>
+          <div class="tile-top">
+            <h2 class="tile-title">Clientes</h2>
+            <span class="tile-file">clientes.html</span>
+          </div>
+          <p class="tile-desc">Registro, búsqueda y actualización de RIF, contactos, direcciones fiscales y datos de clientes.</p>
+        </div>
+        <span class="tile-cta">Abrir clientes →</span>
+      </a>
+
+      <a class="tile" href="./proveedores.html">
+        <div>
+          <div class="tile-top">
+            <h2 class="tile-title">Proveedores</h2>
+            <span class="tile-file">proveedores.html</span>
+          </div>
+          <p class="tile-desc">Catálogo de proveedores, contactos, cuentas bancarias y notas comerciales.</p>
+        </div>
+        <span class="tile-cta">Abrir proveedores →</span>
+      </a>
+
+      <a class="tile" href="./productos.html">
+        <div>
+          <div class="tile-top">
+            <h2 class="tile-title">Productos</h2>
+            <span class="tile-file">productos.html</span>
+          </div>
+          <p class="tile-desc">Administración de códigos, marcas, costos, precios unitarios, existencias y proveedores asociados.</p>
+        </div>
+        <span class="tile-cta">Abrir productos →</span>
+      </a>
+    </div>
+
+    <div class="footer">
+      <span>Av. Las Delicias #29, Maracay Edo. Aragua · (0243)-241.78.24</span>
+      <span>
+        <a href="./cotizacion-pdf.html?idcotizacion=1898&tasa=1" target="_blank" rel="noopener">Vista PDF muestra</a>
+      </span>
+    </div>
+  </div>
+
+  <script type="module">
+    import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./js/config.js";
+
+    const pill = document.getElementById("connPill");
+
+    (async () => {
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/cotizaciones?select=idcotizacion&limit=1`, {
+          headers: {
+            apikey: SUPABASE_ANON_KEY,
+            Authorization: `Bearer ${SUPABASE_ANON_KEY}`
+          }
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        pill.className = "pill ok";
+        pill.textContent = "Supabase conectado";
+      } catch (err) {
+        pill.className = "pill err";
+        pill.textContent = `Sin conexión (${err.message})`;
+      }
+    })();
+  </script>
+</body>
+</html>
