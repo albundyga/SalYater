@@ -438,7 +438,41 @@
           `;
           sandbox.appendChild(pageEl);
 
-          const style = getComputedStyle(pageEl);
+            const style = getComputedStyle(pageEl);
+            const padY = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+            const innerHeight = pageEl.clientHeight - padY;
+            const bottomFixed = pageEl.querySelector(".bottom-fixed");
+            const safetyGapPx = 24;
+
+            const headerEl = pageEl.querySelector(".header");
+            const clientEl = pageEl.querySelector(".client-grid");
+            const tableEl = pageEl.querySelector("table.items");
+            const theadEl = tableEl.querySelector("thead");
+            const tbody = tableEl.querySelector("tbody");
+
+            const fixedTopHeight =
+                (headerEl?.offsetHeight || 0) +
+                (clientEl?.offsetHeight || 0) +
+                (theadEl?.offsetHeight || 0) +
+                12; // márgenes entre bloques
+
+            const maxRowsHeight = innerHeight - bottomFixed.offsetHeight - safetyGapPx - fixedTopHeight;
+
+            const batch = [];
+            
+            while (cursor < itemEntries.length) {
+                const tr = document.createElement("tr");
+                tr.innerHTML = itemEntries[cursor].cellsHtml;
+                tbody.appendChild(tr);
+
+                if (tbody.offsetHeight > maxRowsHeight && batch.length > 0) {
+                tbody.removeChild(tr);
+                break;
+            }
+            batch.push(itemEntries[cursor].html);
+            cursor++;
+        }
+          /* const style = getComputedStyle(pageEl);
           const padY = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
           const innerHeight = pageEl.clientHeight - padY;
           const bottomFixed = pageEl.querySelector(".bottom-fixed");
@@ -460,7 +494,7 @@
             }
             batch.push(itemEntries[cursor].html);
             cursor++;
-          }
+          }*/
 
           pagesData.push({ isFirst, rowsHtml: batch.join(""), attachClosing: false });
           sandbox.removeChild(pageEl);
