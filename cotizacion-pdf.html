@@ -56,9 +56,6 @@
       width: 100%;
       max-width: 100%;
       height: auto;
-      max-height: 92px;
-      object-fit: contain;
-      object-position: center;
     }
     .brand-fallback { display: none; }
     .brand-fallback h1 { margin: 0; font-size: 18px; color: #0f4c81; }
@@ -163,7 +160,7 @@ const esc = (v) => String(v ?? "")
   .replace(/>/g, "&gt;")
   .replace(/"/g, "&quot;")
   .replace(/'/g, "&#39;");
-
+  
 function fmtMoney(n) {
   return Number(n || 0).toLocaleString("es-VE", {
     minimumFractionDigits: 2,
@@ -341,4 +338,6 @@ run();
 </script>
 </body>
 </html>
-```[cite: 10, 11]
+```[cite: 12]
+
+Si al probarlo en [Cotizacion_1898](https://albundyga.github.io/SalYater/cotizacion-pdf.html?idcotizacion=1898&tasa=1) el banner resulta demasiado alto para una sola página carta, puedes ajustar el alto de la imagen en el PNG o añadir un `max-height` controlado solo si te sobra espacio vertical.
