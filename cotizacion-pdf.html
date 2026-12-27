@@ -501,34 +501,38 @@
 
         // Comprobar si cierre (mid-row + obs-bar + bancos) + Condiciones caben en la última página
         // Comprobar si cierre (mid-row + obs-bar + bancos) + Condiciones caben en la última página
-        const lastPage = pagesData[pagesData.length - 1];
-        const testEl = document.createElement("div");
+       const lastPage = pagesData[pagesData.length - 1];
+       const testEl = document.createElement("div");
         testEl.className = "page";
+        testEl.style.position = "fixed";
+        testEl.style.left = "-9999px";
+        testEl.style.top = "0";
         testEl.style.height = "auto";
         testEl.style.minHeight = "279.4mm";
         testEl.style.overflow = "visible";
         testEl.innerHTML = `
-          <div class="page-body">
+        <div class="page-body">
             ${buildHeaderHTML(h)}
             ${lastPage.isFirst ? buildClientHTML(h) : ""}
             ${buildItemsTableHTML(lastPage.rowsHtml)}
             ${buildClosingHTML(h, subtotal, ivaTotal)}
-          </div>
-          ${buildBottomFixedHTML(1, 1, true)}
+        </div>
+        ${buildBottomFixedHTML(1, 1, true)}
         `;
-        sandbox.appendChild(testEl);
+        appEl.appendChild(testEl);
         await waitImages(testEl);
 
-        const testStyle = getComputedStyle(testEl);
-        const testPadY = parseFloat(testStyle.paddingTop) + parseFloat(testStyle.paddingBottom);
-        const targetPageHeight = (279.4 * 96) / 25.4; // ~1056px en carta
-        const testInnerHeight = targetPageHeight - testPadY;
-        const testBottomHeight = testEl.querySelector(".bottom-fixed").getBoundingClientRect().height;
-        const testBodyHeight = testEl.querySelector(".page-body").getBoundingClientRect().height;
-        const fitsClosingWithTerms = (testBodyHeight + testBottomHeight + 6) <= testInnerHeight;
+        const pageRect = testEl.getBoundingClientRect();
+        const bodyRect = testEl.querySelector(".page-body").getBoundingClientRect();
+        const bottomRect = testEl.querySelector(".bottom-fixed").getBoundingClientRect();
+        const limitPx = (279.4 * 96) / 25.4; // ~1056px
 
-        sandbox.removeChild(testEl);
-        appEl.removeChild(sandbox);
+        // Si es una sola página de ítems o entra dentro del alto de carta con holgura mínima:
+        const fitsClosingWithTerms =
+        (pagesData.length === 1 && (bodyRect.height + bottomRect.height) <= limitPx + 36) ||
+        (bodyRect.height + bottomRect.height) <= limitPx;
+
+        appEl.removeChild(testEl);
         
         /*En revision. Se modifica para corregir error de pagina añadida con pocos productos */
         /* const lastPage = pagesData[pagesData.length - 1];
