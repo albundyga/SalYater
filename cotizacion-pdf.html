@@ -531,34 +531,8 @@
         const fitsClosingWithTerms =
         (pagesData.length === 1 && (bodyRect.height + bottomRect.height) <= limitPx + 36) ||
         (bodyRect.height + bottomRect.height) <= limitPx;
-
         appEl.removeChild(testEl);
         
-        /*En revision. Se modifica para corregir error de pagina añadida con pocos productos */
-        /* const lastPage = pagesData[pagesData.length - 1];
-        const testEl = document.createElement("div");
-        testEl.className = "page";
-        testEl.innerHTML = `
-          <div class="page-body">
-            ${buildHeaderHTML(h)}
-            ${lastPage.isFirst ? buildClientHTML(h) : ""}
-            ${buildItemsTableHTML(lastPage.rowsHtml)}
-            ${buildClosingHTML(h, subtotal, ivaTotal)}
-          </div>
-          ${buildBottomFixedHTML(1, 1, true)}
-        `;
-        sandbox.appendChild(testEl);
-
-        const testStyle = getComputedStyle(testEl);
-        const testPadY = parseFloat(testStyle.paddingTop) + parseFloat(testStyle.paddingBottom);
-        const testInnerHeight = testEl.clientHeight - testPadY;
-        const testBottomHeight = testEl.querySelector(".bottom-fixed").offsetHeight;
-        const testBodyHeight = testEl.querySelector(".page-body").scrollHeight;
-        const fitsClosingWithTerms = testBodyHeight + testBottomHeight + 10 <= testInnerHeight;
-
-        sandbox.removeChild(testEl);
-        appEl.removeChild(sandbox); */
-
         if (fitsClosingWithTerms) {
           lastPage.attachClosing = true;
         } else {
