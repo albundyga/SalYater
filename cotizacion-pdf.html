@@ -500,7 +500,38 @@
         }
 
         // Comprobar si cierre (mid-row + obs-bar + bancos) + Condiciones caben en la última página
+        // Comprobar si cierre (mid-row + obs-bar + bancos) + Condiciones caben en la última página
         const lastPage = pagesData[pagesData.length - 1];
+        const testEl = document.createElement("div");
+        testEl.className = "page";
+        testEl.style.height = "auto";
+        testEl.style.minHeight = "279.4mm";
+        testEl.style.overflow = "visible";
+        testEl.innerHTML = `
+          <div class="page-body">
+            ${buildHeaderHTML(h)}
+            ${lastPage.isFirst ? buildClientHTML(h) : ""}
+            ${buildItemsTableHTML(lastPage.rowsHtml)}
+            ${buildClosingHTML(h, subtotal, ivaTotal)}
+          </div>
+          ${buildBottomFixedHTML(1, 1, true)}
+        `;
+        sandbox.appendChild(testEl);
+        await waitImages(testEl);
+
+        const testStyle = getComputedStyle(testEl);
+        const testPadY = parseFloat(testStyle.paddingTop) + parseFloat(testStyle.paddingBottom);
+        const targetPageHeight = (279.4 * 96) / 25.4; // ~1056px en carta
+        const testInnerHeight = targetPageHeight - testPadY;
+        const testBottomHeight = testEl.querySelector(".bottom-fixed").getBoundingClientRect().height;
+        const testBodyHeight = testEl.querySelector(".page-body").getBoundingClientRect().height;
+        const fitsClosingWithTerms = (testBodyHeight + testBottomHeight + 6) <= testInnerHeight;
+
+        sandbox.removeChild(testEl);
+        appEl.removeChild(sandbox);
+        
+        /*En revision. Se modifica para corregir error de pagina añadida con pocos productos */
+        /* const lastPage = pagesData[pagesData.length - 1];
         const testEl = document.createElement("div");
         testEl.className = "page";
         testEl.innerHTML = `
@@ -522,7 +553,7 @@
         const fitsClosingWithTerms = testBodyHeight + testBottomHeight + 10 <= testInnerHeight;
 
         sandbox.removeChild(testEl);
-        appEl.removeChild(sandbox);
+        appEl.removeChild(sandbox); */
 
         if (fitsClosingWithTerms) {
           lastPage.attachClosing = true;
