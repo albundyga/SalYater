@@ -387,7 +387,7 @@ async function loadHistorialCliente(idcliente) {
 
   const [cotsRes, pedsRes] = await Promise.allSettled([
     sb(`cotizaciones?idcliente=eq.${encodeURIComponent(idcliente)}&select=idcotizacion,fecha,condiciones&order=idcotizacion.desc&limit=50`),
-    sb(`pedidos?idcliente=eq.${encodeURIComponent(idcliente)}&select=idpedido,fecha,&limit=50`)
+    sb(`pedidos?idcliente=eq.${encodeURIComponent(idcliente)}&select=idpedido,fecha&limit=50`) /*idpedido,fecha,idcotizacion&order=idpedido.desc&limit=50*/
   ]);
 
   if (cotsRes.status === "fulfilled") {
