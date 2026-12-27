@@ -183,7 +183,7 @@
       tbody td.cell-producto::before { flex: none; }
       tbody td.num { text-align: right; }
       tbody td input.num { text-align: right; }
-      tbody td .it-codigo,
+      tbody td .it-prod,
       tbody td input { flex: 1; min-width: 0; }
       tbody td.cell-actions {
         border-bottom: 0;
@@ -281,6 +281,7 @@
         <strong>Detalle de Productos / Servicios</strong>
         <button id="btnAddRow" type="button" class="btn-sm">+ Agregar línea</button>
       </div>
+      <datalist id="prodOptionsList"></datalist>
       <div class="table-wrap" style="overflow-x:auto">
         <table>
           <thead>
@@ -439,6 +440,43 @@ function saveCache(data) {
   try { localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), data })); } catch {}
 }
 
+function sortProductosByNombre(list) {
+  return [...(list || [])].sort((a, b) =>
+    String(a?.nombreproducto || a?.codigo || "").localeCompare(
+      String(b?.nombreproducto || b?.codigo || ""),
+      "es",
+      { sensitivity: "base" }
+    )
+  );
+}
+
+function syncProdDatalist() {
+  const dl = $("prodOptionsList");
+  if (!dl) return;
+  dl.innerHTML = productos
+    .map(p => `<option value="${esc(p.nombreproducto || p.codigo)}"></option>`)
+    .join("");
+}
+
+function findProductoByQuery(q) {
+  const s = String(q || "").trim().toLowerCase();
+  if (!s) return null;
+  const exact = productos.find(p =>
+    String(p.nombreproducto || "").toLowerCase() === s ||
+    String(p.codigo || "").toLowerCase() === s
+  );
+  if (exact) return exact;
+  const prefix = productos.find(p =>
+    String(p.nombreproducto || "").toLowerCase().startsWith(s) ||
+    String(p.codigo || "").toLowerCase().startsWith(s)
+  );
+  if (prefix) return prefix;
+  return productos.find(p =>
+    String(p.nombreproducto || "").toLowerCase().includes(s) ||
+    String(p.codigo || "").toLowerCase().includes(s)
+  ) || null;
+}
+
 function markProductoDirty(prod) {
   if (!prod?.codigo) return;
   const map = getDirtyMap();
@@ -453,7 +491,9 @@ function markProductoDirty(prod) {
   const idx = productos.findIndex(p => p.codigo === prod.codigo);
   if (idx >= 0) productos[idx] = { ...productos[idx], ...map[prod.codigo] };
   else productos.push(map[prod.codigo]);
+  productos = sortProductosByNombre(productos);
   saveCache(productos);
+  syncProdDatalist();
 }
 
 async function fetchAllProductos() {
@@ -462,14 +502,14 @@ async function fetchAllProductos() {
   let offset = 0;
   while (true) {
     const batch = await sb(
-      `productos?select=codigo,nombreproducto,marca,preciounidad&order=codigo.asc&limit=${pageSize}&offset=${offset}`
+      `productos?select=codigo,nombreproducto,marca,preciounidad&order=nombreproducto.asc&limit=${pageSize}&offset=${offset}`
     );
     if (!batch || !batch.length) break;
     all.push(...batch);
     if (batch.length < pageSize) break;
     offset += pageSize;
   }
-  return all;
+  return sortProductosByNombre(all);
 }
 
 async function syncCatalogoBidireccional(forcePull = false) {
@@ -492,9 +532,10 @@ async function syncCatalogoBidireccional(forcePull = false) {
     productos = await fetchAllProductos();
     saveCache(productos);
   } else {
-    productos = cached.data;
+    productos = sortProductosByNombre(cached.data);
   }
 
+  syncProdDatalist();
   updateSyncBadge();
   return productos;
 }
@@ -525,31 +566,43 @@ function fillClienteReadonly() {
   $("cliCiu").value = c?.ciudad ?? "";
 }
 
-function buildProductOptions(selectedCode = "") {
-  const opts = ['<option value="">-- Seleccionar --</option>'];
-  let found = false;
-  for (const p of productos) {
-    const sel = p.codigo === selectedCode ? "selected" : "";
-    if (sel) found = true;
-    opts.push(`<option value="${esc(p.codigo)}" ${sel}>${esc(p.nombreproducto || p.codigo)}</option>`);
-  }
-  if (selectedCode && !found) {
-    opts.push(`<option value="${esc(selectedCode)}" selected>${esc(selectedCode)} (sin catálogo)</option>`);
-  }
-  return opts.join("");
+function refreshRowProductLabels() {
+  $("tbodyItems").querySelectorAll("tr").forEach(tr => {
+    const code = tr.querySelector(".it-codigo")?.value || "";
+    const inp = tr.querySelector(".it-prod");
+    if (!inp) return;
+    const prod = productos.find(p => p.codigo === code);
+    const label = prod ? (prod.nombreproducto || prod.codigo) : (code ? `${code} (sin catálogo)` : "");
+    inp.value = label;
+    inp.dataset.selectedLabel = label;
+    inp.dataset.typing = "0";
+  });
 }
 
 function addRow(item = {}, skipRecalc = false) {
   const tr = document.createElement("tr");
   const code = item.codigo ?? "";
   const prod = productos.find(p => p.codigo === code);
+  const prodLabel = prod ? (prod.nombreproducto || prod.codigo) : (code ? `${code} (sin catálogo)` : "");
   const cant = Number(item.cantidad ?? 1);
   const dcto = Number(item.descuento ?? 0);
   const precio = Number(item.precioventa ?? prod?.preciounidad ?? 0);
   const iva = Number(item.fraccioniva ?? 0.16);
 
   tr.innerHTML = `
-    <td class="cell-producto" data-label="Producto (código)"><select class="it-codigo">${buildProductOptions(code)}</select></td>
+    <td class="cell-producto" data-label="Producto (código)">
+      <input
+        type="text"
+        class="it-prod"
+        list="prodOptionsList"
+        placeholder="Escribe y pulsa Enter..."
+        autocomplete="off"
+        value="${esc(prodLabel)}"
+        data-selected-label="${esc(prodLabel)}"
+        data-typing="0"
+      />
+      <input type="hidden" class="it-codigo" value="${esc(code)}" />
+    </td>
     <td class="it-marca" data-label="Marca">${esc(prod?.marca ?? "")}</td>
     <td data-label="Cant."><input class="it-cant num" type="number" step="1" min="1" value="${cant}" /></td>
     <td data-label="Dcto %"><input class="it-dcto num" type="number" step="0.01" min="0" max="100" value="${dcto}" /></td>
@@ -564,17 +617,64 @@ function addRow(item = {}, skipRecalc = false) {
     </td>
   `;
 
-  tr.querySelector(".it-codigo").addEventListener("change", (e) => {
-    const p = productos.find(x => x.codigo === e.target.value);
-    tr.querySelector(".it-marca").textContent = p?.marca ?? "";
-    if (p && p.preciounidad != null && Number(tr.querySelector(".it-precio").value) === 0) {
+  const prodInput = tr.querySelector(".it-prod");
+  const codeInput = tr.querySelector(".it-codigo");
+
+  function applyProductoMatch(p) {
+    if (!p) return false;
+    const label = p.nombreproducto || p.codigo;
+    codeInput.value = p.codigo;
+    prodInput.value = label;
+    prodInput.dataset.selectedLabel = label;
+    prodInput.dataset.typing = "0";
+    tr.querySelector(".it-marca").textContent = p.marca ?? "";
+    if (p.preciounidad != null && Number(tr.querySelector(".it-precio").value) === 0) {
       tr.querySelector(".it-precio").value = Number(p.preciounidad);
     }
     recalc();
+    return true;
+  }
+
+  prodInput.addEventListener("focus", () => {
+    if (prodInput.dataset.typing !== "1" && prodInput.value) {
+      prodInput.select();
+    }
+  });
+
+  prodInput.addEventListener("click", () => {
+    if (prodInput.dataset.typing !== "1" && prodInput.value) {
+      prodInput.select();
+    }
+  });
+
+  prodInput.addEventListener("input", () => {
+    prodInput.dataset.typing = "1";
+  });
+
+  prodInput.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const match = findProductoByQuery(prodInput.value);
+    if (match) {
+      applyProductoMatch(match);
+    } else {
+      showStatus(`No se encontró producto para "${prodInput.value.trim()}".`, "err");
+    }
+  });
+
+  prodInput.addEventListener("blur", () => {
+    if (prodInput.dataset.typing !== "1") return;
+    const match = findProductoByQuery(prodInput.value);
+    if (match && String(match.nombreproducto || match.codigo).toLowerCase() === prodInput.value.trim().toLowerCase()) {
+      applyProductoMatch(match);
+    } else {
+      prodInput.value = prodInput.dataset.selectedLabel || "";
+      prodInput.dataset.typing = "0";
+    }
   });
 
   tr.querySelector(".it-edit-cache").addEventListener("click", () => {
-    const codigo = tr.querySelector(".it-codigo").value;
+    const codigo = codeInput.value;
     if (!codigo) return showStatus("Selecciona un producto primero.", "err");
     const actual = productos.find(p => p.codigo === codigo) || { codigo };
     const nuevoNombre = prompt("Nombre del producto:", actual.nombreproducto ?? "");
@@ -590,14 +690,11 @@ function addRow(item = {}, skipRecalc = false) {
       preciounidad: nuevoPrecio
     });
     tr.querySelector(".it-marca").textContent = nuevaMarca.trim();
-    document.querySelectorAll(".it-codigo").forEach(sel => {
-      const cur = sel.value;
-      sel.innerHTML = buildProductOptions(cur);
-    });
+    refreshRowProductLabels();
     showStatus(`Producto ${codigo} actualizado en caché. Pulsa "↻ Catálogo" para subir a Supabase.`, "ok");
   });
 
-  tr.querySelectorAll("input").forEach(inp => inp.addEventListener("input", recalc));
+  tr.querySelectorAll("input.num").forEach(inp => inp.addEventListener("input", recalc));
   tr.querySelector(".it-del").addEventListener("click", () => {
     tr.remove();
     recalc();
@@ -654,7 +751,7 @@ async function loadCatalogs() {
   ]);
   clientes = cls || [];
   empleados = emps || [];
-  productos = prods || [];
+  productos = sortProductosByNombre(prods || []);
   cotList = cots || [];
   condicionesPago = conds || [];
   tiemposEntrega = tEntregas || [];
@@ -670,6 +767,7 @@ async function loadCatalogs() {
   fillSelectOptions("condiciones", condicionesPago, "", "-- Seleccionar --");
   fillSelectOptions("tiempoentrega", tiemposEntrega, "", "-- Seleccionar --");
 
+  syncProdDatalist();
   syncCotPicker();
   updateSyncBadge();
 }
