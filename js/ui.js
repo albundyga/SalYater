@@ -227,4 +227,6 @@ function renderHomeButton(contenedor = null) {
     boxShadow: '0 4px 12px rgba(0,0,0,0.35)'
   });
   document.body.appendChild(link);
+
 }
+  window.renderHomeButton = renderHomeButton;
