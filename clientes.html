@@ -30,7 +30,7 @@
       font-size: 14px;
       color-scheme: dark;
     }
-    .wrap { max-width: 1180px; margin: 20px auto; padding: 0 14px 44px; }
+    .wrap { max-width: 1180px; margin: 20px auto; padding: 0 14px 72px; }
     .topbar {
       display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
       justify-content: space-between; margin-bottom: 14px;
@@ -317,6 +317,7 @@
     </div>
   </div>
 
+<script src="./js/nav.js"></script>
 <script type="module">
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./js/config.js";
 import { esc, fmtDate } from "./js/format.js";
@@ -387,7 +388,7 @@ async function loadHistorialCliente(idcliente) {
 
   const [cotsRes, pedsRes] = await Promise.allSettled([
     sb(`cotizaciones?idcliente=eq.${encodeURIComponent(idcliente)}&select=idcotizacion,fecha,condiciones&order=idcotizacion.desc&limit=50`),
-    sb(`pedidos?idcliente=eq.${encodeURIComponent(idcliente)}&select=idpedido,fecha&limit=50`) /*idpedido,fecha,idcotizacion&order=idpedido.desc&limit=50*/
+    sb(`pedidos?idcliente=eq.${encodeURIComponent(idcliente)}&select=idpedido,fecha&limit=50`)
   ]);
 
   if (cotsRes.status === "fulfilled") {
@@ -570,6 +571,9 @@ $("btnNext").addEventListener("click", async () => {
 
 (async () => {
   try {
+    if (typeof window.renderHomeButton === "function") {
+      window.renderHomeButton();
+    }
     const qsId = new URLSearchParams(location.search).get("idcliente");
     await loadClientes(qsId);
   } catch (err) {

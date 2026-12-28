@@ -40,10 +40,11 @@
     textarea { min-height: 66px; resize: vertical; }
 
     .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-    table { width: 100%; min-width: 680px; border-collapse: collapse; font-size: 13px; }
+    table { width: 100%; min-width: 720px; border-collapse: collapse; font-size: 13px; }
     th, td { border-bottom: 1px solid #283546; padding: 7px 6px; text-align: left; vertical-align: middle; }
     th { color: #93c5fd; font-size: 12px; }
     td input, td select { width: 100%; }
+    .it-prod { min-width: 240px; }
     .num { text-align: right; font-variant-numeric: tabular-nums; }
     .totals { display: flex; justify-content: flex-end; gap: 24px; margin-top: 12px; font-size: 14px; }
     .totals strong { color: #fff; }
@@ -142,11 +143,12 @@
         <h2 style="margin:0;">Detalles (public.detalles_pedidos — PK: idpedido, codigo)</h2>
         <button type="button" class="primary" id="btnAddItem">+ Agregar producto</button>
       </div>
+      <datalist id="prodOptionsList"></datalist>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th style="width:38%;">Producto</th>
+              <th style="width:38%;">Producto (escribe y pulsa Enter)</th>
               <th style="width:10%;">Cantidad</th>
               <th style="width:14%;">Precio venta (divisas)</th>
               <th style="width:11%;">Descuento</th>
@@ -232,6 +234,33 @@
       $("cliente_direccion").value = c?.direccion || "";
     }
 
+    function syncProdDatalist() {
+      const dl = $("prodOptionsList");
+      if (!dl) return;
+      dl.innerHTML = productosList
+        .map((p) => `<option value="${esc(p.nombreproducto || p.codigo)}"></option>`)
+        .join("");
+    }
+
+    function findProductoByQuery(q) {
+      const s = String(q || "").trim().toLowerCase();
+      if (!s) return null;
+      const exact = productosList.find((p) =>
+        String(p.nombreproducto || "").toLowerCase() === s ||
+        String(p.codigo || "").toLowerCase() === s
+      );
+      if (exact) return exact;
+      const prefix = productosList.find((p) =>
+        String(p.nombreproducto || "").toLowerCase().startsWith(s) ||
+        String(p.codigo || "").toLowerCase().startsWith(s)
+      );
+      if (prefix) return prefix;
+      return productosList.find((p) =>
+        String(p.nombreproducto || "").toLowerCase().includes(s) ||
+        String(p.codigo || "").toLowerCase().includes(s)
+      ) || null;
+    }
+
     function toDisplayDate(val) {
       if (!val) return "";
       const s = String(val).slice(0, 10);
@@ -254,7 +283,7 @@
     }
 
     function validateUniqueProducts() {
-      const codes = [...$("itemsBody").querySelectorAll(".sel-prod")].map((s) => normCode(s.value));
+      const codes = [...$("itemsBody").querySelectorAll(".it-codigo")].map((i) => normCode(i.value));
       const seen = new Set();
       for (const code of codes) {
         if (!code) continue;
@@ -289,27 +318,29 @@
     function addItemRow(item = {}, fallbackNames = new Map()) {
       const tr = document.createElement("tr");
       const targetCode = normCode(item.codigo);
-      const existsInCatalog = targetCode && productosMap.has(targetCode);
+      const prod = targetCode ? productosMap.get(targetCode) : null;
       const fallbackLabel = fallbackNames.get(targetCode) || item.nombreproducto || targetCode;
+      const initialLabel = prod ? (prod.nombreproducto || prod.codigo) : (targetCode ? fallbackLabel : "");
 
-      const extraOpt = targetCode && !existsInCatalog
-        ? `<option value="${esc(item.codigo)}" selected>${esc(fallbackLabel)}</option>`
-        : "";
-
-      const options = extraOpt + productosList.map((p) => {
-        const pCode = normCode(p.codigo);
-        const sel = existsInCatalog && pCode === targetCode ? "selected" : "";
-        return `<option value="${esc(p.codigo)}" ${sel}>${esc(p.nombreproducto)}</option>`;
-      }).join("");
-
-      const initialCode = existsInCatalog ? targetCode : normCode(productosList[0]?.codigo);
-      const prod = productosMap.get(initialCode);
       const snapshotPrice = item.precioventa != null
         ? Number(item.precioventa)
         : Number(prod?.preciounidad || 0);
 
       tr.innerHTML = `
-        <td><select class="sel-prod" required>${options}</select></td>
+        <td>
+          <input
+            type="text"
+            class="it-prod"
+            list="prodOptionsList"
+            placeholder="Escribe y pulsa Enter..."
+            autocomplete="off"
+            value="${esc(initialLabel)}"
+            data-selected-label="${esc(initialLabel)}"
+            data-typing="0"
+            required
+          />
+          <input type="hidden" class="it-codigo" value="${esc(item.codigo || "")}" />
+        </td>
         <td><input type="number" class="inp-cant" step="0.01" min="0.01" value="${item.cantidad ?? 1}" required /></td>
         <td><input type="number" class="inp-precio" step="0.01" min="0" value="${snapshotPrice.toFixed(2)}" required /></td>
         <td><input type="number" class="inp-desc" step="0.01" min="0" value="${item.descuento ?? 0}" /></td>
@@ -318,15 +349,53 @@
         <td><button type="button" class="ghost btn-del">✕</button></td>
       `;
 
-      const selProd = tr.querySelector(".sel-prod");
+      const prodInput = tr.querySelector(".it-prod");
+      const codeInput = tr.querySelector(".it-codigo");
       const inpPrecio = tr.querySelector(".inp-precio");
 
-      selProd.addEventListener("change", () => {
-        const p = productosMap.get(normCode(selProd.value));
-        if (p) {
-          inpPrecio.value = Number(p.preciounidad || 0).toFixed(2);
+      function applyProductoMatch(p) {
+        if (!p) return false;
+        const label = p.nombreproducto || p.codigo;
+        codeInput.value = p.codigo;
+        prodInput.value = label;
+        prodInput.dataset.selectedLabel = label;
+        prodInput.dataset.typing = "0";
+        if (p.preciounidad != null) {
+          inpPrecio.value = Number(p.preciounidad).toFixed(2);
         }
         recalc();
+        return true;
+      }
+
+      prodInput.addEventListener("focus", () => {
+        if (prodInput.dataset.typing !== "1" && prodInput.value) prodInput.select();
+      });
+      prodInput.addEventListener("click", () => {
+        if (prodInput.dataset.typing !== "1" && prodInput.value) prodInput.select();
+      });
+      prodInput.addEventListener("input", () => {
+        prodInput.dataset.typing = "1";
+      });
+      prodInput.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        const match = findProductoByQuery(prodInput.value);
+        if (match) {
+          applyProductoMatch(match);
+          setStatus(`Seleccionado: ${match.nombreproducto || match.codigo}`);
+        } else {
+          setStatus(`No se encontró producto para "${prodInput.value.trim()}"`);
+        }
+      });
+      prodInput.addEventListener("blur", () => {
+        if (prodInput.dataset.typing !== "1") return;
+        const match = findProductoByQuery(prodInput.value);
+        if (match && String(match.nombreproducto || match.codigo).toLowerCase() === prodInput.value.trim().toLowerCase()) {
+          applyProductoMatch(match);
+        } else {
+          prodInput.value = prodInput.dataset.selectedLabel || "";
+          prodInput.dataset.typing = "0";
+        }
       });
 
       tr.querySelectorAll(".inp-cant, .inp-precio, .inp-desc, .inp-iva").forEach((el) => {
@@ -361,6 +430,7 @@
         `<option value="${esc(e.idempleado)}">${esc(e.nombre)}</option>`
       ).join("");
 
+      syncProdDatalist();
       syncClienteInfo();
     }
 
@@ -457,15 +527,17 @@
         return alert(`No se puede repetir el producto "${dupCode}" en el mismo pedido (PK: idpedido, codigo).`);
       }
 
-      const lines = [...$("itemsBody").querySelectorAll("tr")].map((tr) => ({
-        codigo: tr.querySelector(".sel-prod").value,
-        cantidad: Number(tr.querySelector(".inp-cant").value || 0),
-        precioventa: Number(tr.querySelector(".inp-precio").value || 0),
-        descuento: Number(tr.querySelector(".inp-desc").value || 0),
-        fraccioniva: Number(tr.querySelector(".inp-iva").value ?? 0.16)
-      }));
+      const lines = [...$("itemsBody").querySelectorAll("tr")]
+        .map((tr) => ({
+          codigo: tr.querySelector(".it-codigo").value.trim(),
+          cantidad: Number(tr.querySelector(".inp-cant").value || 0),
+          precioventa: Number(tr.querySelector(".inp-precio").value || 0),
+          descuento: Number(tr.querySelector(".inp-desc").value || 0),
+          fraccioniva: Number(tr.querySelector(".inp-iva").value ?? 0.16)
+        }))
+        .filter((l) => l.codigo);
 
-      if (!lines.length) return alert("Agrega al menos un producto.");
+      if (!lines.length) return alert("Selecciona o busca al menos un producto válido.");
 
       try {
         setStatus("Guardando...");

@@ -37,6 +37,7 @@
       background: var(--card); border: 1px solid var(--line);
       border-radius: 10px; padding: 12px 16px;
     }
+    .topbar-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .topbar h1 { margin: 0; font-size: 20px; color: var(--text); }
     .nav-group { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .card {
@@ -124,7 +125,10 @@
 <body>
   <div class="wrap">
     <div class="topbar">
-      <h1>Productos — SalYater</h1>
+      <div class="topbar-left">
+        <span id="homeSlot"></span>
+        <h1>Productos — SalYater</h1>
+      </div>
       <div class="nav-group">
         <button id="btnPrev" type="button" title="Anterior">◀</button>
         <select id="selProducto" style="min-width:260px"></select>
@@ -219,6 +223,7 @@
     </div>
   </div>
 
+<script src="./js/nav.js"></script>
 <script type="module">
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./js/config.js";
 import { esc } from "./js/format.js";
@@ -478,6 +483,9 @@ $("btnNext").addEventListener("click", () => {
 
 (async () => {
   try {
+    if (typeof window.renderHomeButton === "function") {
+      window.renderHomeButton("#homeSlot");
+    }
     const qsId = new URLSearchParams(location.search).get("codigo");
     await loadData(qsId);
   } catch (err) {

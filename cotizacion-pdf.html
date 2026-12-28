@@ -36,12 +36,13 @@
       }
 
       .toolbar {
-        max-width: 820px;
+        width: 215.9mm;
+        max-width: calc(100% - 16px);
         margin: 12px auto 0;
         display: flex;
         gap: 8px;
-        justify-content: flex-end;
-        padding: 0 8px;
+        align-items: center;
+        justify-content: space-between;
       }
 
       .toolbar button {
@@ -274,11 +275,13 @@
     </style>
   </head>
   <body>
-    <div class="toolbar">
+    <div class="toolbar" id="pdfToolbar">
+      <span id="homeSlot"></span>
       <button type="button" onclick="window.print()">Imprimir / Guardar PDF</button>
     </div>
     <div id="app"></div>
 
+    <script src="./js/nav.js"></script>
     <script type="module">
       import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./js/config.js";
       import { esc, fmtMoney, fmtDate } from "./js/format.js";
@@ -381,7 +384,7 @@
 
             <div class="obs-bar"><strong>Observaciones:</strong> ${esc(h.observaciones || "")}</div>
 
-            <div class="banks"><strong>DEPÓSITOS / TRANSFERENCIA EN CUENTA CORRIENTE:</strong><br/>Provincial: 0108-0096-07-0100157008  |  Venezuela: 0102-0117-95-0000483012</div>
+            <div class="banks"><strong>DEPÓSITOS / TRANSFERENCIA EN CUENTA CORRIENTE:</strong><br/>Provincial: 0108-0096-07-0100157008  |  Venezuela: 0102-0117-95-0000483012</div>
           </div>
         `;
       }
@@ -409,7 +412,7 @@
           <div class="bottom-fixed">
             <div class="page-counter">Página ${pageNum} de ${totalPages}</div>
             ${isLast ? buildTermsHTML() : ""}
-            <div class="footer-bar">Av. Las Delicias #29, Maracay Edo. Aragua.  |  (0243)-241.78.24  |  Inv.salyater@gmail.com</div>
+            <div class="footer-bar">Av. Las Delicias #29, Maracay Edo. Aragua.  |  (0243)-241.78.24  |  Inv.salyater@gmail.com</div>
           </div>
         `;
       }
@@ -436,7 +439,6 @@
         sandbox.style.width = "215.9mm";
         appEl.appendChild(sandbox);
 
-        // Medición previa del encabezado con imagen cargada
         const probeEl = document.createElement("div");
         probeEl.className = "page";
         probeEl.innerHTML = `<div class="page-body">${buildHeaderHTML(h)}</div>`;
@@ -499,10 +501,8 @@
           sandbox.removeChild(pageEl);
         }
 
-        // Comprobar si cierre (mid-row + obs-bar + bancos) + Condiciones caben en la última página
-        // Comprobar si cierre (mid-row + obs-bar + bancos) + Condiciones caben en la última página
-       const lastPage = pagesData[pagesData.length - 1];
-       const testEl = document.createElement("div");
+        const lastPage = pagesData[pagesData.length - 1];
+        const testEl = document.createElement("div");
         testEl.className = "page";
         testEl.style.position = "fixed";
         testEl.style.left = "-9999px";
@@ -522,17 +522,15 @@
         appEl.appendChild(testEl);
         await waitImages(testEl);
 
-        const pageRect = testEl.getBoundingClientRect();
         const bodyRect = testEl.querySelector(".page-body").getBoundingClientRect();
         const bottomRect = testEl.querySelector(".bottom-fixed").getBoundingClientRect();
-        const limitPx = (279.4 * 96) / 25.4; // ~1056px
+        const limitPx = (279.4 * 96) / 25.4;
 
-        // Si es una sola página de ítems o entra dentro del alto de carta con holgura mínima:
         const fitsClosingWithTerms =
         (pagesData.length === 1 && (bodyRect.height + bottomRect.height) <= limitPx + 36) ||
         (bodyRect.height + bottomRect.height) <= limitPx;
         appEl.removeChild(testEl);
-        
+
         if (fitsClosingWithTerms) {
           lastPage.attachClosing = true;
         } else {
@@ -559,6 +557,10 @@
       }
 
       async function run() {
+        if (typeof window.renderHomeButton === "function") {
+          window.renderHomeButton("#homeSlot");
+        }
+
         const qs = new URLSearchParams(location.search);
         const id = qs.get("idcotizacion");
         const tasa = Number(qs.get("tasa") || 1) > 0 ? Number(qs.get("tasa") || 1) : 1;

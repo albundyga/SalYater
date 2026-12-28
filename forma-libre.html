@@ -85,15 +85,13 @@
       width: 215.9mm; overflow: visible; color: #111;
     }
     .bloque-items .items-table { width: 100%; border-collapse: collapse; font-size: 8pt; line-height: 1; }
-    /* Tamaño de las letras y lineas */
-    .bloque-items .items-table tr { 
-      position: relative; 
-      display: block; 
-      min-height: var(--row-h,5mm); /* mínimo 5mm, pero crece si la descripción tiene varias líneas */
-      height: auto; 
-      padding-bottom: 0.1mm; }
-    
-     /* Mantener cantidad, precio y total en posición absoluta fija respecto al inicio de su fila */
+    .bloque-items .items-table tr {
+      position: relative;
+      display: block;
+      min-height: var(--row-h, 5mm);
+      height: auto;
+      padding-bottom: 0.1mm;
+    }
     .bloque-items .col_cant,
     .bloque-items .col_prec,
     .bloque-items .col_tot {
@@ -103,14 +101,13 @@
       width: var(--w, auto);
     }
     .bloque-items .col_cant { --abs-x: 16.0mm;  --w: 14mm;  text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-    
     .bloque-items .col_desc {
       position: relative;
       display: block;
       margin-left: calc(var(--abs-x, 34.0mm) + var(--dx, 0mm));
       top: var(--abs-y, 0mm);
       width: var(--w, 120mm);
-      white-space: pre-wrap; /* respeta saltos de línea y ajusta al ancho */
+      white-space: pre-wrap;
     }
     .bloque-items .col_prec { --abs-x: 153.0mm; --w: 24mm;  text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .bloque-items .col_tot  { --abs-x: 170.0mm; --w: 35mm;  text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -147,6 +144,8 @@
 </head>
 <body>
   <div class="toolbar">
+    <span id="homeSlot"></span>
+
     <div class="group">
       <label>Pedido:
         <button type="button" class="secondary" id="prevPedidoBtn" title="Anterior">◀</button>
@@ -204,6 +203,7 @@
     </div>
 
     <button type="button" onclick="window.print()">Imprimir</button>
+    <button type="button" class="success" id="generatePdfBtn">Generar PDF</button>
     <span class="status-pill" id="dbStatus">Iniciando...</span>
   </div>
 
@@ -253,6 +253,66 @@
     </table>
   </div>
 
+  <script src="./js/nav.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
   <script type="module" src="./js/ui.js"></script>
+  <script>
+    if (typeof window.renderHomeButton === "function") {
+      window.renderHomeButton("#homeSlot");
+    }
+
+    document.getElementById("generatePdfBtn")?.addEventListener("click", async () => {
+      const btn = document.getElementById("generatePdfBtn");
+      const sheet = document.getElementById("sheet");
+      const status = document.getElementById("dbStatus");
+      if (!sheet || !window.html2canvas || !window.jspdf?.jsPDF) {
+        alert("No se pudo cargar el generador de PDF.");
+        return;
+      }
+
+      const prevText = btn.textContent;
+      const hadCalco = sheet.classList.contains("show-calco");
+      const prevShadow = sheet.style.boxShadow;
+
+      try {
+        btn.disabled = true;
+        btn.textContent = "Generando...";
+        if (status) status.textContent = "Generando PDF...";
+
+        sheet.classList.remove("show-calco");
+        sheet.style.boxShadow = "none";
+
+        const canvas = await window.html2canvas(sheet, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: "#ffffff"
+        });
+
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({
+          orientation: "portrait",
+          unit: "mm",
+          format: "letter"
+        });
+
+        const imgData = canvas.toDataURL("image/png");
+        pdf.addImage(imgData, "PNG", 0, 0, 215.9, 279.4);
+
+        const idPedido = (document.getElementById("idpedido")?.textContent || "").trim() || "sin_id";
+        pdf.save(`Factura_Forma_Libre_${idPedido}.pdf`);
+        if (status) status.textContent = "PDF generado";
+      } catch (err) {
+        console.error(err);
+        if (status) status.textContent = "Error al generar PDF";
+        alert(`Error al generar el PDF: ${err.message}`);
+      } finally {
+        if (hadCalco) sheet.classList.add("show-calco");
+        sheet.style.boxShadow = prevShadow;
+        btn.disabled = false;
+        btn.textContent = prevText;
+      }
+    });
+  </script>
 </body>
 </html>
