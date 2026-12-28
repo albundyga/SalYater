@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Gestión de Pedidos — SalYater</title>
   <style>
     * { box-sizing: border-box; }
@@ -29,6 +30,7 @@
     }
     .card h2 { margin: 0 0 12px; font-size: 15px; color: #93c5fd; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+    .addr-field { grid-column: span 2; }
     label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #cbd5e1; }
     input, select, textarea {
       padding: 7px 8px; border-radius: 5px; border: 1px solid #3b4a5e;
@@ -37,20 +39,37 @@
     input[readonly], select[disabled] { background: #131a24; color: #94a3b8; opacity: 1; }
     textarea { min-height: 66px; resize: vertical; }
 
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table { width: 100%; min-width: 680px; border-collapse: collapse; font-size: 13px; }
     th, td { border-bottom: 1px solid #283546; padding: 7px 6px; text-align: left; vertical-align: middle; }
     th { color: #93c5fd; font-size: 12px; }
     td input, td select { width: 100%; }
     .num { text-align: right; font-variant-numeric: tabular-nums; }
     .totals { display: flex; justify-content: flex-end; gap: 24px; margin-top: 12px; font-size: 14px; }
     .totals strong { color: #fff; }
-    .actions { display: flex; gap: 10px; justify-content: flex-end; }
+    .actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
     .hint { font-size: 12px; color: #94a3b8; margin-top: 6px; }
+
+    #barra-acciones-pedido {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    @media (max-width: 640px) {
+      .grid { grid-template-columns: 1fr; }
+      .addr-field { grid-column: 1 / -1; }
+      .totals { flex-wrap: wrap; justify-content: space-between; gap: 10px; }
+      .topbar { padding: 10px 12px; }
+      .status { margin-left: 0; width: 100%; }
+    }
   </style>
 </head>
 <body>
   <div class="topbar">
-    <button type="button" class="success" id="btnNuevo">+ Nuevo pedido</button>
     <div class="nav-group">
       <button type="button" class="ghost" id="btnPrev" title="Pedido anterior">◀</button>
       <label style="flex-direction:row;align-items:center;gap:6px;">
@@ -79,7 +98,7 @@
         <label>Teléfono (cliente_telefono)
           <input type="text" id="cliente_telefono" readonly />
         </label>
-        <label style="grid-column: span 2;">Dirección (cliente_direccion)
+        <label class="addr-field">Dirección (cliente_direccion)
           <input type="text" id="cliente_direccion" readonly />
         </label>
 
@@ -119,24 +138,26 @@
     </div>
 
     <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
         <h2 style="margin:0;">Detalles (public.detalles_pedidos — PK: idpedido, codigo)</h2>
         <button type="button" class="primary" id="btnAddItem">+ Agregar producto</button>
       </div>
-      <table>
-        <thead>
-          <tr>
-            <th style="width:38%;">Producto</th>
-            <th style="width:10%;">Cantidad</th>
-            <th style="width:14%;">Precio venta (divisas)</th>
-            <th style="width:11%;">Descuento</th>
-            <th style="width:10%;">IVA (frac.)</th>
-            <th style="width:13%;" class="num">Subtotal línea</th>
-            <th style="width:4%;"></th>
-          </tr>
-        </thead>
-        <tbody id="itemsBody"></tbody>
-      </table>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:38%;">Producto</th>
+              <th style="width:10%;">Cantidad</th>
+              <th style="width:14%;">Precio venta (divisas)</th>
+              <th style="width:11%;">Descuento</th>
+              <th style="width:10%;">IVA (frac.)</th>
+              <th style="width:13%;" class="num">Subtotal línea</th>
+              <th style="width:4%;"></th>
+            </tr>
+          </thead>
+          <tbody id="itemsBody"></tbody>
+        </table>
+      </div>
 
       <div class="totals">
         <div>Subtotal: <strong id="sumSub">0,00</strong></div>
@@ -145,15 +166,19 @@
       </div>
     </div>
 
-    <div class="actions">
-      <button type="submit" class="success" id="btnGuardar">Guardar pedido</button>
+    <div id="barra-acciones-pedido">
+      <div class="actions" style="flex:1; margin:0;">
+        <button type="button" class="success" id="btnNuevo">+ Nuevo pedido</button>
+        <button type="submit" class="success" id="btnGuardar">Guardar pedido</button>
+      </div>
     </div>
   </form>
 
+  <script src="./js/ui.js"></script>
   <script type="module">
     import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./js/config.js";
     import { esc, fmtMoney } from "./js/format.js";
-    
+
     const headers = {
       apikey: SUPABASE_ANON_KEY,
       Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
@@ -178,7 +203,6 @@
     const $ = (id) => document.getElementById(id);
     const normCode = (v) => String(v ?? "").trim().toUpperCase();
     const fmt = (n) => Number(n || 0).toLocaleString("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    
 
     let clientesMap = new Map();
     let productosList = [];
@@ -506,6 +530,9 @@
     $("btnNext").addEventListener("click", () => stepPedido(1));
 
     (async () => {
+      if (typeof window.renderHomeButton === "function") {
+        window.renderHomeButton("#barra-acciones-pedido");
+      }
       await loadCatalogs();
       await loadPedidoList();
       resetToNew();

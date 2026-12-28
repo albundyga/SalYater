@@ -1,0 +1,9 @@
+{
+  "appId": "ve.co.san.salyater.app",
+  "appName": "SalYater",
+  "webDir": "G:/Proyectos San/SalYater/mi-app-salyater/www",
+  "server": {
+    "url": "https://albundyga.github.io/SalYater/",
+    "cleartext": true 
+  }
+}
