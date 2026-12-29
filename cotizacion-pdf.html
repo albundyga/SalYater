@@ -45,24 +45,6 @@
         justify-content: space-between;
       }
 
-      .toolbar-actions {
-        display: flex;
-        gap: 8px;
-        align-items: center;
-        flex-wrap: wrap;
-      }
-
-      .pdf-hint {
-        display: none;
-        font-size: 12px;
-        color: var(--muted);
-      }
-
-      .pdf-hint a {
-        color: var(--brand);
-        font-weight: 700;
-      }
-
       .toolbar button {
         padding: 7px 14px;
         font-size: 13px;
@@ -72,6 +54,11 @@
         background: var(--brand);
         color: #fff;
         cursor: pointer;
+      }
+
+      .toolbar button:disabled {
+        opacity: 0.65;
+        cursor: wait;
       }
 
       .page {
@@ -92,6 +79,12 @@
       .page:last-child {
         page-break-after: auto;
         break-after: auto;
+      }
+
+      /* Modo de exportación temporal para html2pdf (evita sombras/márgenes) */
+      .exporting .page {
+        margin: 0 !important;
+        box-shadow: none !important;
       }
 
       .page-body {
@@ -295,14 +288,12 @@
   <body>
     <div class="toolbar" id="pdfToolbar">
       <span id="homeSlot"></span>
-      <div class="toolbar-actions">
-        <span id="pdfHint" class="pdf-hint"></span>
-        <button type="button" id="btnPrintPdf">Imprimir / Guardar PDF</button>
-      </div>
+      <button type="button" id="btnPrintPdf">Imprimir / Guardar PDF</button>
     </div>
     <div id="app"></div>
 
     <script src="./js/nav.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script type="module">
       import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./js/config.js";
       import { esc, fmtMoney, fmtDate } from "./js/format.js";
@@ -577,49 +568,72 @@
           .join("");
       }
 
-      function setupPrintButton() {
-        const btn = document.getElementById("btnPrintPdf");
-        const hint = document.getElementById("pdfHint");
-        if (!btn) return;
-
-        const isCapacitor = Boolean(
+      function esCapacitorWebView() {
+        return Boolean(
           window.Capacitor &&
           (typeof window.Capacitor.isNativePlatform === "function"
             ? window.Capacitor.isNativePlatform()
             : window.Capacitor.getPlatform?.() !== "web")
         );
+      }
 
-        let printFired = false;
-        const onAfterPrint = () => {
-          printFired = true;
-          if (hint) hint.style.display = "none";
+      async function generarPdfCliente(appEl, fileName) {
+        if (typeof window.html2pdf !== "function") {
+          window.print();
+          return;
+        }
+
+        document.body.classList.add("exporting");
+        await waitImages(appEl);
+
+        const opt = {
+          margin: 0,
+          filename: `${fileName}.pdf`,
+          image: { type: "jpeg", quality: 0.98 },
+          html2canvas: {
+            scale: 2,
+            useCORS: true,
+            logging: false,
+            backgroundColor: "#ffffff"
+          },
+          jsPDF: {
+            unit: "mm",
+            format: "letter",
+            orientation: "portrait"
+          },
+          pagebreak: { mode: ["css", "legacy"] }
         };
-        window.addEventListener("afterprint", onAfterPrint);
+
+        try {
+          await window.html2pdf().set(opt).from(appEl).save();
+        } finally {
+          document.body.classList.remove("exporting");
+        }
+      }
+
+      function setupPdfButton(appEl) {
+        const btn = document.getElementById("btnPrintPdf");
+        if (!btn) return;
 
         btn.addEventListener("click", async () => {
-          printFired = false;
-
-          if (isCapacitor && window.Capacitor?.Plugins?.Printer?.print) {
-            try {
-              await window.Capacitor.Plugins.Printer.print({ name: document.title || "Cotizacion" });
-              return;
-            } catch (_) {}
-          }
-
-          try {
+          // PC y navegador móvil: impresión nativa (vectorial) sin cambios
+          if (!esCapacitorWebView()) {
             window.print();
-          } catch (_) {
-            printFired = false;
+            return;
           }
 
-          if (isCapacitor) {
-            setTimeout(() => {
-              if (printFired) return;
-              if (hint) {
-                hint.style.display = "inline";
-                hint.innerHTML = `Si no abre el PDF aquí: <a href="${esc(location.href)}" target="_blank" rel="noopener">abrir en navegador</a>`;
-              }
-            }, 900);
+          // App (Capacitor WebView): generar y descargar el PDF con html2pdf.js
+          const textoOriginal = btn.textContent;
+          btn.disabled = true;
+          btn.textContent = "Generando PDF...";
+          try {
+            await generarPdfCliente(appEl, document.title || "Cotizacion");
+          } catch (err) {
+            console.error("Error generando PDF:", err);
+            alert("No se pudo generar el PDF en la app.");
+          } finally {
+            btn.disabled = false;
+            btn.textContent = textoOriginal;
           }
         });
       }
@@ -628,12 +642,12 @@
         if (typeof window.renderHomeButton === "function") {
           window.renderHomeButton("#homeSlot");
         }
-        setupPrintButton();
 
         const qs = new URLSearchParams(location.search);
         const id = qs.get("idcotizacion");
         const tasa = Number(qs.get("tasa") || 1) > 0 ? Number(qs.get("tasa") || 1) : 1;
         const appEl = document.getElementById("app");
+        setupPdfButton(appEl);
 
         if (!id) {
           appEl.innerHTML = `<div class="err">Falta el parámetro <b>idcotizacion</b>.</div>`;
