@@ -2,11 +2,11 @@
  * Controlador de interfaz para Gestión de Pedidos (pedidos.html).
  *
  * Responsabilidad: enlazar el DOM con la capa de datos (pedidos-service.js)
- * y el motor de cálculo (calc-pedido.js), manteniendo el estado de pantalla
+ * y el motor de cálculo (calc-documento.js), manteniendo el estado de pantalla
  * (modo create/edit, catálogos en memoria e historial de navegación).
  */
 import { esc } from "./format.js";
-import { normCode, calcularTotalesPedido, toNum } from "./calc-pedido.js";
+import { normCode, calcularTotalesDocumento, toNum } from "./calc-documento.js";
 import {
   loadCatalogs,
   loadPedidoList,
@@ -137,7 +137,7 @@ function collectRowItems() {
 
 function recalc() {
   const rows = collectRowItems();
-  const calc = calcularTotalesPedido(rows);
+  const calc = calcularTotalesDocumento(rows, "precioventa");
 
   rows.forEach((row, idx) => {
     const line = calc.lineas[idx];
@@ -444,8 +444,3 @@ export async function initPedidosPage() {
   await refreshPedidoSelect();
   resetToNew();
 }
-
-/*### Qué se comentó y por qué
-/* **Cabecera del módulo y estado:** aclara la frontera entre UI, servicio y cálculo, y el rol de `mode` (`create` vs `edit`).
-/* **Reglas de negocio en el DOM:** por qué se bloquea `idcliente` al editar, cómo funciona `data-typing` para no pisar el teclado en `blur` y por qué se conserva el `snapshotPrice` de la línea.
-* **Contratos de datos:** conversión `DD/MM/AAAA` ↔ ISO para PostgreSQL, propagación de `idpedido` hacia `forma-libre.html` y rehidratación tras el RPC.

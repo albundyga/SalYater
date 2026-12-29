@@ -6,7 +6,7 @@
  * el DOM ni muestra alertas; devuelve estructuras listas para renderizar.
  */
 import { sb, sbRpc } from "./sb.js";
-import { normCode, validarLineasPedido, toNum } from "./calc-pedido.js";
+import { normCode, validarLineasDocumento, toNum } from "./calc-documento.js";
 
 /**
  * Carga en paralelo los catálogos base (clientes, empleados, productos) y
@@ -92,7 +92,7 @@ export async function loadPedido(idpedido) {
  */
 export async function savePedido({ mode, idpedido, cabecera, items }) {
   // Falla rápido en cliente (sin consumir RPC) si faltan líneas o hay códigos repetidos
-  const validacion = validarLineasPedido(items);
+  const validacion = validarLineasDocumento(items, "precioventa");
   if (!validacion.ok) {
     throw new Error(validacion.error);
   }
@@ -128,7 +128,7 @@ export async function savePedido({ mode, idpedido, cabecera, items }) {
   const pDetalles = validacion.lineas.map((l) => ({
     codigo: l.codigo,
     cantidad: l.cantidad,
-    precioventa: l.precioventa,
+    precioventa: l.precio,
     descuento: l.descuento,
     fraccioniva: l.fraccioniva,
   }));
