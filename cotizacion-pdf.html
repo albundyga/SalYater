@@ -61,6 +61,27 @@
         cursor: wait;
       }
 
+      .pdf-status {
+        display: none;
+        width: 215.9mm;
+        max-width: calc(100% - 16px);
+        margin: 8px auto 0;
+        padding: 8px 12px;
+        border-radius: 6px;
+        border: 1px solid #c9a6a6;
+        background: #fff8f8;
+        color: #291313;
+        font-size: 12px;
+        line-height: 1.35;
+        word-break: break-word;
+      }
+
+      .pdf-status.is-error {
+        border-color: #fecdca;
+        background: #fef3f2;
+        color: #b42318;
+      }
+
       .page {
         position: relative;
         width: 215.9mm;
@@ -274,7 +295,7 @@
 
       @media print {
         body { background: #fff; }
-        .toolbar { display: none; }
+        .toolbar, .pdf-status { display: none; }
         .page {
           margin: 0;
           box-shadow: none;
@@ -290,6 +311,7 @@
       <span id="homeSlot"></span>
       <button type="button" id="btnPrintPdf">Imprimir / Guardar PDF</button>
     </div>
+    <div id="pdfStatus" class="pdf-status" role="status" aria-live="polite"></div>
     <div id="app"></div>
 
     <script src="./js/nav.js"></script>
@@ -297,6 +319,23 @@
     <script type="module">
       import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./js/config.js";
       import { esc, fmtMoney, fmtDate } from "./js/format.js";
+
+      function setPdfStatus(msg, isError = false) {
+        const el = document.getElementById("pdfStatus");
+        if (!el) return;
+        el.style.display = "block";
+        el.classList.toggle("is-error", isError);
+        el.textContent = msg;
+      }
+
+      window.addEventListener("error", (ev) => {
+        setPdfStatus(`Error JS: ${ev.message || "desconocido"} (${ev.filename || ""}:${ev.lineno || ""})`, true);
+      });
+
+      window.addEventListener("unhandledrejection", (ev) => {
+        const reason = ev?.reason?.message || String(ev?.reason || "promesa rechazada");
+        setPdfStatus(`Promesa rechazada: ${reason}`, true);
+      });
 
       function addDaysISO(dateInput, days) {
         if (!dateInput) return null;
@@ -582,6 +621,7 @@
           throw new Error("No se cargó la librería html2pdf.js");
         }
 
+        setPdfStatus("Paso 1/3: preparando imágenes y estilos...");
         document.body.classList.add("exporting");
         await waitImages(appEl);
 
@@ -604,25 +644,26 @@
         };
 
         try {
-          // Generar el Blob primero (sin depender de .save() todavía)
+          setPdfStatus("Paso 2/3: renderizando PDF con html2canvas...");
           const blob = await Promise.race([
             window.html2pdf().set(opt).from(appEl).outputPdf("blob"),
             new Promise((_, reject) =>
-              setTimeout(() => reject(new Error("Tiempo agotado al renderizar el PDF")), 15000)
+              setTimeout(() => reject(new Error("Tiempo agotado (15s) al renderizar el PDF")), 15000)
             )
           ]);
 
-          // Intentar compartir nativamente (funciona excelente en móvil/Android)
+          setPdfStatus(`Paso 3/3: PDF generado (${Math.round(blob.size / 1024)} KB). Intentando compartir/descargar...`);
+
           const file = new File([blob], `${fileName}.pdf`, { type: "application/pdf" });
           if (navigator.canShare && navigator.canShare({ files: [file] })) {
             await navigator.share({
               files: [file],
               title: fileName
             });
+            setPdfStatus("Compartido / enviado al selector del sistema.");
             return;
           }
 
-          // Fallback: descarga directa tradicional
           const url = URL.createObjectURL(blob);
           const a = document.createElement("a");
           a.href = url;
@@ -631,6 +672,7 @@
           a.click();
           a.remove();
           setTimeout(() => URL.revokeObjectURL(url), 3000);
+          setPdfStatus("Descarga iniciada (si el WebView bloquea blob:, revisa Storage).");
         } finally {
           document.body.classList.remove("exporting");
         }
@@ -641,21 +683,22 @@
         if (!btn) return;
 
         btn.addEventListener("click", async () => {
-          // PC y navegador móvil: impresión nativa (vectorial) sin cambios
           if (!esCapacitorWebView()) {
             window.print();
             return;
           }
 
-          // App (Capacitor WebView): generar y compartir/descargar el PDF con html2pdf.js
           const textoOriginal = btn.textContent;
           btn.disabled = true;
           btn.textContent = "Generando PDF...";
+          setPdfStatus("Iniciando generación de PDF en WebView...");
           try {
             await generarPdfCliente(appEl, document.title || "Cotizacion");
           } catch (err) {
+            const detalle = err?.message || String(err);
             console.error("Error generando PDF:", err);
-            alert(`No se pudo generar el PDF en la app: ${err?.message || err}`);
+            setPdfStatus(`Error generando PDF: ${detalle}`, true);
+            try { alert(`No se pudo generar el PDF en la app: ${detalle}`); } catch (_) {}
           } finally {
             btn.disabled = false;
             btn.textContent = textoOriginal;
