@@ -3,6 +3,7 @@
 <head>
   <link rel="icon" href="./favicon.ico" sizes="any" />
   <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Factura Forma Libre — SalYater</title>
   <style>
     :root {
@@ -48,10 +49,21 @@
       background: #1f2937; border: 1px solid #374151; color: #93c5fd; font-size: 11px;
     }
 
-    .stage { display: flex; justify-content: center; padding: 18px; }
+    .stage {
+      display: flex;
+      justify-content: safe center;
+      padding: 18px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
     .sheet {
-      position: relative; width: 215.9mm; height: 279.4mm;
-      background: #fff; box-shadow: 0 12px 32px rgba(0,0,0,.45); overflow: hidden;
+      flex-shrink: 0;
+      position: relative;
+      width: 215.9mm;
+      height: 279.4mm;
+      background: #fff;
+      box-shadow: 0 12px 32px rgba(0,0,0,.45);
+      overflow: hidden;
     }
     .calco-bg {
       display: none; position: absolute; inset: 0; margin: auto; width: 100%; height: 100%;
@@ -129,6 +141,7 @@
     .table-panel {
       max-width: 215.9mm; margin: 0 auto 28px; background: #11161d; color: #e5e7eb;
       border: 1px solid #2d3748; border-radius: 8px; padding: 12px 14px; font-size: 12px;
+      overflow-x: auto;
     }
     .table-panel h3 { margin: 0 0 8px; font-size: 13px; color: #93c5fd; }
     .table-panel table { width: 100%; border-collapse: collapse; }
@@ -138,7 +151,7 @@
     @media print {
       body { background: #fff; }
       .toolbar, .calco-bg, .table-panel { display: none !important; }
-      .stage { padding: 0; }
+      .stage { padding: 0; overflow: visible; }
       .sheet { box-shadow: none; page-break-after: always; }
     }
   </style>
@@ -263,6 +276,22 @@
       window.renderHomeButton("#homeSlot");
     }
 
+    function getAndroidPdfBridge() {
+      const bridge = window.AndroidPdfBridge;
+      return bridge && typeof bridge.saveAndSharePdf === "function" ? bridge : null;
+    }
+
+    async function blobToBase64(blob) {
+      const buf = await blob.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      let binary = "";
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+      }
+      return btoa(binary);
+    }
+
     document.getElementById("generatePdfBtn")?.addEventListener("click", async () => {
       const btn = document.getElementById("generatePdfBtn");
       const sheet = document.getElementById("sheet");
@@ -301,8 +330,19 @@
         pdf.addImage(imgData, "PNG", 0, 0, 215.9, 279.4);
 
         const idPedido = (document.getElementById("idpedido")?.textContent || "").trim() || "sin_id";
-        pdf.save(`Factura_Forma_Libre_${idPedido}.pdf`);
-        if (status) status.textContent = "PDF generado";
+        const fileName = `Factura_Forma_Libre_${idPedido}.pdf`;
+        const androidBridge = getAndroidPdfBridge();
+
+        if (androidBridge) {
+          if (status) status.textContent = "Enviando PDF a Android...";
+          const blob = pdf.output("blob");
+          const base64 = await blobToBase64(blob);
+          androidBridge.saveAndSharePdf(base64, fileName);
+          if (status) status.textContent = "PDF enviado al selector de Android";
+        } else {
+          pdf.save(fileName);
+          if (status) status.textContent = "PDF generado";
+        }
       } catch (err) {
         console.error(err);
         if (status) status.textContent = "Error al generar PDF";
