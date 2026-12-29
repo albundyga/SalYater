@@ -82,6 +82,30 @@
         color: #b42318;
       }
 
+      .pdf-actions {
+        width: 215.9mm;
+        max-width: calc(100% - 16px);
+        margin: 8px auto 0;
+        display: flex;
+        gap: 8px;
+      }
+
+      .pdf-actions[hidden] {
+        display: none;
+      }
+
+      .pdf-actions button,
+      .pdf-actions a {
+        padding: 7px 14px;
+        font: 600 13px Arial, Helvetica, sans-serif;
+        text-decoration: none;
+        border-radius: 6px;
+        border: 1px solid var(--brand);
+        background: var(--brand);
+        color: #fff;
+        cursor: pointer;
+      }
+
       .page {
         position: relative;
         width: 215.9mm;
@@ -312,6 +336,7 @@
       <button type="button" id="btnPrintPdf">Imprimir / Guardar PDF</button>
     </div>
     <div id="pdfStatus" class="pdf-status" role="status" aria-live="polite"></div>
+    <div id="pdfActions" class="pdf-actions" hidden></div>
     <div id="app"></div>
 
     <script src="./js/nav.js"></script>
@@ -608,12 +633,68 @@
       }
 
       function esCapacitorWebView() {
-        return Boolean(
+        if (
           window.Capacitor &&
           (typeof window.Capacitor.isNativePlatform === "function"
             ? window.Capacitor.isNativePlatform()
             : window.Capacitor.getPlatform?.() !== "web")
-        );
+        ) {
+          return true;
+        }
+
+        const userAgent = navigator.userAgent || "";
+        return /\bAndroid\b/i.test(userAgent) &&
+          (/\bwv\b/i.test(userAgent) || /\bVersion\/4\.0\b/i.test(userAgent));
+      }
+
+      let pdfObjectUrl = null;
+
+      function mostrarAccionesPdf(blob, fileName) {
+        const actions = document.getElementById("pdfActions");
+        const file = new File([blob], `${fileName}.pdf`, { type: "application/pdf" });
+        if (pdfObjectUrl) URL.revokeObjectURL(pdfObjectUrl);
+        pdfObjectUrl = URL.createObjectURL(blob);
+        actions.replaceChildren();
+
+        let canShareFile = typeof navigator.share === "function";
+        if (canShareFile && typeof navigator.canShare === "function") {
+          try {
+            canShareFile = navigator.canShare({ files: [file] });
+          } catch {
+            canShareFile = false;
+          }
+        }
+
+        if (canShareFile) {
+          const shareButton = document.createElement("button");
+          shareButton.type = "button";
+          shareButton.textContent = "Compartir PDF";
+          shareButton.addEventListener("click", async () => {
+            try {
+              await navigator.share({ files: [file], title: fileName });
+              setPdfStatus("PDF compartido.");
+            } catch (err) {
+              if (err?.name === "AbortError") {
+                setPdfStatus("Compartir cancelado. Puedes descargar el PDF.");
+                return;
+              }
+              console.error("Error compartiendo PDF:", err);
+              setPdfStatus(`No se pudo compartir el PDF: ${err?.message || String(err)}`, true);
+            }
+          });
+          actions.appendChild(shareButton);
+        }
+
+        const downloadLink = document.createElement("a");
+        downloadLink.href = pdfObjectUrl;
+        downloadLink.download = `${fileName}.pdf`;
+        downloadLink.textContent = "Descargar PDF";
+        downloadLink.addEventListener("click", () => {
+          setPdfStatus("Si la descarga no comienza, usa Compartir PDF o abre esta página en Chrome.");
+        });
+        actions.appendChild(downloadLink);
+        actions.hidden = false;
+        return { file, canShareFile };
       }
 
       async function generarPdfCliente(appEl, fileName) {
@@ -652,27 +733,25 @@
             )
           ]);
 
-          setPdfStatus(`Paso 3/3: PDF generado (${Math.round(blob.size / 1024)} KB). Intentando compartir/descargar...`);
+          setPdfStatus(`Paso 3/3: PDF generado (${Math.round(blob.size / 1024)} KB).`);
+          const { file, canShareFile } = mostrarAccionesPdf(blob, fileName);
 
-          const file = new File([blob], `${fileName}.pdf`, { type: "application/pdf" });
-          if (navigator.canShare && navigator.canShare({ files: [file] })) {
-            await navigator.share({
-              files: [file],
-              title: fileName
-            });
-            setPdfStatus("Compartido / enviado al selector del sistema.");
-            return;
+          if (canShareFile) {
+            try {
+              await navigator.share({ files: [file], title: fileName });
+              setPdfStatus("PDF compartido.");
+              return;
+            } catch (err) {
+              if (err?.name === "AbortError") {
+                setPdfStatus("Compartir cancelado. Puedes elegir Compartir PDF o Descargar PDF.");
+                return;
+              }
+              console.error("Error compartiendo PDF:", err);
+              setPdfStatus("No se pudo abrir el selector. Elige Compartir PDF o Descargar PDF.");
+            }
+          } else {
+            setPdfStatus("PDF listo. Elige Descargar PDF.");
           }
-
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = `${fileName}.pdf`;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 3000);
-          setPdfStatus("Descarga iniciada (si el WebView bloquea blob:, revisa Storage).");
         } finally {
           document.body.classList.remove("exporting");
         }
