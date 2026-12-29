@@ -25,12 +25,32 @@ const fmt = (n) =>
 let clientesMap = new Map();
 let productosList = [];
 let productosMap = new Map();
+let cotRows = [];
 let cotIds = [];
 let mode = "create"; // "create" | "edit"
 
 function setStatus(msg) {
   const el = $("status");
   if (el) el.textContent = msg;
+}
+
+function getCotSelectEl() {
+  return $("cotSelect") || $("selCotizacion");
+}
+
+function extractSavedId(result) {
+  if (result == null) return null;
+  if (typeof result === "object") {
+    const raw =
+      result.idcotizacion ??
+      result.id ??
+      result.data?.idcotizacion ??
+      null;
+    const num = Number(raw);
+    return Number.isFinite(num) && num > 0 ? num : null;
+  }
+  const num = Number(result);
+  return Number.isFinite(num) && num > 0 ? num : null;
 }
 
 function setHeaderLock(isEdit) {
@@ -41,11 +61,14 @@ function setHeaderLock(isEdit) {
 }
 
 function updateNavButtons() {
-  const sel = $("cotSelect");
+  const sel = getCotSelectEl();
+  if (!sel) return;
   const idx = cotIds.indexOf(String(sel.value));
-  $("btnPrev").disabled = cotIds.length === 0 || idx <= 0;
-  $("btnNext").disabled =
-    cotIds.length === 0 || idx === -1 || idx >= cotIds.length - 1;
+  if ($("btnPrev")) $("btnPrev").disabled = cotIds.length === 0 || idx <= 0;
+  if ($("btnNext")) {
+    $("btnNext").disabled =
+      cotIds.length === 0 || idx === -1 || idx >= cotIds.length - 1;
+  }
 }
 
 function syncClienteInfo() {
@@ -144,7 +167,7 @@ function recalc() {
 }
 
 function buildPdfHref(idcotizacion) {
-  const tasa = toNum($("tasacambio")?.value, 1);
+  const tasa = toNum($("tasacambio")?.value ?? $("tasaPdf")?.value, 1);
   const safeTasa = tasa > 0 ? tasa : 1;
   if (!idcotizacion) return "./cotizacion-pdf.html";
   return `./cotizacion-pdf.html?idcotizacion=${encodeURIComponent(
@@ -152,11 +175,28 @@ function buildPdfHref(idcotizacion) {
   )}&tasa=${encodeURIComponent(safeTasa)}`;
 }
 
-function syncPdfLink() {
+/**
+ * Sincroniza el enlace de impresión/PDF (incluido el acceso directo de
+ * Cotizacion_1898 si existe en la plantilla) con el idcotizacion activo.
+ */
+function syncPdfLink(idOverride = null) {
+  const id = idOverride ?? $("idcotizacion")?.value;
+  const href = buildPdfHref(id);
+
   const link = $("linkPdf");
-  if (!link) return;
-  const id = $("idcotizacion")?.value;
-  link.href = buildPdfHref(id);
+  if (link) link.href = href;
+
+  document
+    .querySelectorAll('a[href*="cotizacion-pdf.html"], [data-pdf-link]')
+    .forEach((el) => {
+      el.setAttribute("href", href);
+      if (id) {
+        el.dataset.idcotizacion = String(id);
+        if (/Cotizacion_\d+/i.test(el.textContent || "")) {
+          el.textContent = `Cotizacion_${id}`;
+        }
+      }
+    });
 }
 
 function addItemRow(item = {}, fallbackNames = new Map()) {
@@ -268,10 +308,10 @@ function addItemRow(item = {}, fallbackNames = new Map()) {
   recalc();
 }
 
-async function refreshCotSelect(selectId = null) {
-  const { rows, ids } = await loadCotizacionList(300);
-  cotIds = ids;
-  $("cotSelect").innerHTML = rows
+function syncCotOptionsDatalist() {
+  const dl = $("cotOptionsList");
+  if (!dl) return;
+  dl.innerHTML = cotRows
     .map(
       (r) =>
         `<option value="${esc(r.idcotizacion)}">#${esc(r.idcotizacion)}${
@@ -279,7 +319,32 @@ async function refreshCotSelect(selectId = null) {
         }</option>`
     )
     .join("");
-  if (selectId) $("cotSelect").value = String(selectId);
+}
+
+async function refreshCotSelect(selectId = null) {
+  const { rows, ids } = await loadCotizacionList(300);
+  cotRows = rows;
+  cotIds = ids;
+
+  const sel = getCotSelectEl();
+  if (sel) {
+    if (sel.tagName === "SELECT") {
+      sel.innerHTML = rows
+        .map(
+          (r) =>
+            `<option value="${esc(r.idcotizacion)}">#${esc(r.idcotizacion)}${
+              r.fecha ? ` (${esc(toDisplayDate(r.fecha))})` : ""
+            }</option>`
+        )
+        .join("");
+    }
+    if (selectId != null) {
+      sel.value = String(selectId);
+      sel.dataset.selectedId = String(selectId);
+    }
+  }
+
+  syncCotOptionsDatalist();
   updateNavButtons();
 }
 
@@ -301,7 +366,7 @@ function resetToNew() {
 
   $("itemsBody").innerHTML = "";
   syncClienteInfo();
-  syncPdfLink();
+  syncPdfLink(null);
   addItemRow({});
   updateNavButtons();
   setStatus("Modo: Nueva cotización");
@@ -319,7 +384,13 @@ async function openCotizacion(idcotizacion) {
   mode = "edit";
   setHeaderLock(true);
   $("idcotizacion").value = c.idcotizacion;
-  $("cotSelect").value = String(c.idcotizacion);
+
+  const sel = getCotSelectEl();
+  if (sel) {
+    sel.value = String(c.idcotizacion);
+    sel.dataset.selectedId = String(c.idcotizacion);
+  }
+
   $("idcliente").value = String(c.idcliente ?? "");
   $("idempleado").value = String(c.idempleado ?? "");
   $("fecha").value = toDisplayDate(c.fecha);
@@ -328,7 +399,7 @@ async function openCotizacion(idcotizacion) {
   if ($("observaciones")) $("observaciones").value = c.observaciones || "";
 
   syncClienteInfo();
-  syncPdfLink();
+  syncPdfLink(c.idcotizacion);
 
   $("itemsBody").innerHTML = "";
   detalles.forEach((d) => addItemRow(d, fallbackNames));
@@ -340,12 +411,13 @@ async function openCotizacion(idcotizacion) {
 
 async function stepCotizacion(delta) {
   if (!cotIds.length) return;
-  const current = String($("cotSelect").value);
+  const sel = getCotSelectEl();
+  const current = String(sel?.value ?? $("idcotizacion").value ?? "");
   const idx = cotIds.indexOf(current);
   const nextIdx = idx === -1 ? 0 : idx + delta;
   if (nextIdx < 0 || nextIdx >= cotIds.length) return;
   const nextId = cotIds[nextIdx];
-  $("cotSelect").value = nextId;
+  if (sel) sel.value = nextId;
   updateNavButtons();
   await openCotizacion(nextId);
 }
@@ -382,9 +454,17 @@ async function handleSubmit(e) {
       items,
     });
 
-    const savedId = result?.idcotizacion ?? Number($("idcotizacion").value);
+    const savedId = extractSavedId(result);
+    if (!savedId) {
+      throw new Error("El servidor no devolvió un idcotizacion válido.");
+    }
+
+    // Actualiza de inmediato el ID oculto, el selector y el enlace PDF con el ID retornado
+    $("idcotizacion").value = String(savedId);
+    syncPdfLink(savedId);
     await refreshCotSelect(savedId);
     await openCotizacion(savedId);
+
     setStatus(
       `Guardada cotización #${savedId} (${result?.lineas_guardadas ?? items.length} líneas)`
     );
@@ -428,13 +508,19 @@ export async function initCotizacionesPage() {
   $("idcliente").addEventListener("change", syncClienteInfo);
   $("btnAddItem").addEventListener("click", () => addItemRow({}));
   $("btnNuevo").addEventListener("click", resetToNew);
-  $("cotSelect").addEventListener("change", (ev) =>
-    openCotizacion(ev.target.value)
-  );
-  $("btnPrev").addEventListener("click", () => stepCotizacion(-1));
-  $("btnNext").addEventListener("click", () => stepCotizacion(1));
+
+  const sel = getCotSelectEl();
+  if (sel) {
+    sel.addEventListener("change", (ev) => openCotizacion(ev.target.value));
+  }
+
+  if ($("btnPrev")) $("btnPrev").addEventListener("click", () => stepCotizacion(-1));
+  if ($("btnNext")) $("btnNext").addEventListener("click", () => stepCotizacion(1));
   if ($("tasacambio")) {
-    $("tasacambio").addEventListener("input", syncPdfLink);
+    $("tasacambio").addEventListener("input", () => syncPdfLink());
+  }
+  if ($("tasaPdf")) {
+    $("tasaPdf").addEventListener("input", () => syncPdfLink());
   }
 
   await refreshCotSelect();
