@@ -45,6 +45,24 @@
         justify-content: space-between;
       }
 
+      .toolbar-actions {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+
+      .pdf-hint {
+        display: none;
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .pdf-hint a {
+        color: var(--brand);
+        font-weight: 700;
+      }
+
       .toolbar button {
         padding: 7px 14px;
         font-size: 13px;
@@ -277,7 +295,10 @@
   <body>
     <div class="toolbar" id="pdfToolbar">
       <span id="homeSlot"></span>
-      <button type="button" onclick="window.print()">Imprimir / Guardar PDF</button>
+      <div class="toolbar-actions">
+        <span id="pdfHint" class="pdf-hint"></span>
+        <button type="button" id="btnPrintPdf">Imprimir / Guardar PDF</button>
+      </div>
     </div>
     <div id="app"></div>
 
@@ -556,10 +577,58 @@
           .join("");
       }
 
+      function setupPrintButton() {
+        const btn = document.getElementById("btnPrintPdf");
+        const hint = document.getElementById("pdfHint");
+        if (!btn) return;
+
+        const isCapacitor = Boolean(
+          window.Capacitor &&
+          (typeof window.Capacitor.isNativePlatform === "function"
+            ? window.Capacitor.isNativePlatform()
+            : window.Capacitor.getPlatform?.() !== "web")
+        );
+
+        let printFired = false;
+        const onAfterPrint = () => {
+          printFired = true;
+          if (hint) hint.style.display = "none";
+        };
+        window.addEventListener("afterprint", onAfterPrint);
+
+        btn.addEventListener("click", async () => {
+          printFired = false;
+
+          if (isCapacitor && window.Capacitor?.Plugins?.Printer?.print) {
+            try {
+              await window.Capacitor.Plugins.Printer.print({ name: document.title || "Cotizacion" });
+              return;
+            } catch (_) {}
+          }
+
+          try {
+            window.print();
+          } catch (_) {
+            printFired = false;
+          }
+
+          if (isCapacitor) {
+            setTimeout(() => {
+              if (printFired) return;
+              if (hint) {
+                hint.style.display = "inline";
+                hint.innerHTML = `Si no abre el PDF aquí: <a href="${esc(location.href)}" target="_blank" rel="noopener">abrir en navegador</a>`;
+              }
+            }, 900);
+          }
+        });
+      }
+
       async function run() {
         if (typeof window.renderHomeButton === "function") {
           window.renderHomeButton("#homeSlot");
         }
+        setupPrintButton();
 
         const qs = new URLSearchParams(location.search);
         const id = qs.get("idcotizacion");
