@@ -579,8 +579,7 @@
 
       async function generarPdfCliente(appEl, fileName) {
         if (typeof window.html2pdf !== "function") {
-          window.print();
-          return;
+          throw new Error("No se cargó la librería html2pdf.js");
         }
 
         document.body.classList.add("exporting");
@@ -589,9 +588,9 @@
         const opt = {
           margin: 0,
           filename: `${fileName}.pdf`,
-          image: { type: "jpeg", quality: 0.98 },
+          image: { type: "jpeg", quality: 0.95 },
           html2canvas: {
-            scale: 2,
+            scale: 1.5, // más ligero para WebView Android
             useCORS: true,
             logging: false,
             backgroundColor: "#ffffff"
@@ -605,7 +604,33 @@
         };
 
         try {
-          await window.html2pdf().set(opt).from(appEl).save();
+          // Generar el Blob primero (sin depender de .save() todavía)
+          const blob = await Promise.race([
+            window.html2pdf().set(opt).from(appEl).outputPdf("blob"),
+            new Promise((_, reject) =>
+              setTimeout(() => reject(new Error("Tiempo agotado al renderizar el PDF")), 15000)
+            )
+          ]);
+
+          // Intentar compartir nativamente (funciona excelente en móvil/Android)
+          const file = new File([blob], `${fileName}.pdf`, { type: "application/pdf" });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              files: [file],
+              title: fileName
+            });
+            return;
+          }
+
+          // Fallback: descarga directa tradicional
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `${fileName}.pdf`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 3000);
         } finally {
           document.body.classList.remove("exporting");
         }
@@ -622,7 +647,7 @@
             return;
           }
 
-          // App (Capacitor WebView): generar y descargar el PDF con html2pdf.js
+          // App (Capacitor WebView): generar y compartir/descargar el PDF con html2pdf.js
           const textoOriginal = btn.textContent;
           btn.disabled = true;
           btn.textContent = "Generando PDF...";
@@ -630,7 +655,7 @@
             await generarPdfCliente(appEl, document.title || "Cotizacion");
           } catch (err) {
             console.error("Error generando PDF:", err);
-            alert("No se pudo generar el PDF en la app.");
+            alert(`No se pudo generar el PDF en la app: ${err?.message || err}`);
           } finally {
             btn.disabled = false;
             btn.textContent = textoOriginal;
