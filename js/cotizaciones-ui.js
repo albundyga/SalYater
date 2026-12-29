@@ -3,7 +3,8 @@
  *
  * Responsabilidad: conectar el DOM con `cotizaciones-service.js` y el motor
  * de cálculo `calc-documento.js`, conservando el estado de pantalla (modo
- * create/edit, catálogos en memoria, navegación histórica y enlace al PDF).
+ * create/edit, catálogos en memoria, navegación histórica, sincronización de
+ * catálogo, conversión a pedido y enlace al PDF).
  */
 import { esc } from "./format.js";
 import { normCode, calcularTotalesDocumento, toNum } from "./calc-documento.js";
@@ -12,6 +13,10 @@ import {
   loadCotizacionList,
   loadCotizacion,
   saveCotizacion,
+  syncProductosBidireccional,
+  markProductoDirty,
+  getDirtyProductMap,
+  convertirCotizacionAPedido,
 } from "./cotizaciones-service.js";
 
 const $ = (id) => document.getElementById(id);
@@ -25,27 +30,42 @@ const fmt = (n) =>
 let clientesMap = new Map();
 let productosList = [];
 let productosMap = new Map();
+let condicionesPago = [];
+let tiemposEntrega = [];
 let cotRows = [];
 let cotIds = [];
+const cotCache = new Map();
 let mode = "create"; // "create" | "edit"
 
-function setStatus(msg) {
+function setStatus(msg, type = "") {
   const el = $("status");
-  if (el) el.textContent = msg;
+  if (!el) return;
+  el.textContent = msg;
+  el.className = type ? `status ${type}` : "status";
+}
+
+function updateSyncBadge() {
+  const badge = $("syncBadge");
+  if (!badge) return;
+  const pending = Object.keys(getDirtyProductMap()).length;
+  badge.textContent = pending
+    ? `${pending} cambio(s) pendiente(s)`
+    : "Catálogo al día";
 }
 
 function getCotSelectEl() {
   return $("cotSelect") || $("selCotizacion");
 }
 
+function getItemsBodyEl() {
+  return $("itemsBody") || $("tbodyItems");
+}
+
 function extractSavedId(result) {
   if (result == null) return null;
   if (typeof result === "object") {
     const raw =
-      result.idcotizacion ??
-      result.id ??
-      result.data?.idcotizacion ??
-      null;
+      result.idcotizacion ?? result.id ?? result.data?.idcotizacion ?? null;
     const num = Number(raw);
     return Number.isFinite(num) && num > 0 ? num : null;
   }
@@ -55,9 +75,9 @@ function extractSavedId(result) {
 
 function setHeaderLock(isEdit) {
   // En edición se bloquea idcliente para mantener coherencia con el historial
-  $("idcliente").disabled = isEdit;
-  $("idempleado").disabled = false;
-  $("fecha").readOnly = false;
+  if ($("idcliente")) $("idcliente").disabled = isEdit;
+  if ($("idempleado")) $("idempleado").disabled = false;
+  if ($("fecha")) $("fecha").readOnly = false;
 }
 
 function updateNavButtons() {
@@ -72,11 +92,36 @@ function updateNavButtons() {
 }
 
 function syncClienteInfo() {
-  const c = clientesMap.get(String($("idcliente").value));
-  if ($("cliente_rif")) $("cliente_rif").value = c?.rif || "";
-  if ($("cliente_telefono")) $("cliente_telefono").value = c?.telefono || "";
-  if ($("cliente_direccion")) $("cliente_direccion").value = c?.direccion || "";
-  if ($("cliente_ciudad")) $("cliente_ciudad").value = c?.ciudad || "";
+  const c = clientesMap.get(String($("idcliente")?.value || ""));
+  const setVal = (ids, val) => {
+    for (const id of ids) {
+      if ($(id)) $(id).value = val;
+    }
+  };
+  setVal(["cliente_rif", "cliRif"], c?.rif || "");
+  setVal(["cliente_telefono", "cliTel"], c?.telefono || "");
+  setVal(["cliente_direccion", "cliDir"], c?.direccion || "");
+  setVal(["cliente_ciudad", "cliCiu"], c?.ciudad || "");
+}
+
+function fillSelectOptions(selectId, list, currentValue = "", placeholder = "-- Seleccionar --") {
+  const sel = $(selectId);
+  if (!sel || sel.tagName !== "SELECT") return;
+  const values = (list || []).map((x) => String(x.idkey ?? x));
+  const opts = [`<option value="">${esc(placeholder)}</option>`];
+
+  for (const v of values) {
+    const isSel = v === String(currentValue) ? "selected" : "";
+    opts.push(`<option value="${esc(v)}" ${isSel}>${esc(v)}</option>`);
+  }
+
+  if (currentValue && !values.includes(String(currentValue))) {
+    opts.push(
+      `<option value="${esc(currentValue)}" selected>${esc(currentValue)} (histórico)</option>`
+    );
+  }
+
+  sel.innerHTML = opts.join("");
 }
 
 function syncProdDatalist() {
@@ -141,14 +186,38 @@ function toIsoDate(val) {
 }
 
 function collectRowItems() {
-  return [...$("itemsBody").querySelectorAll("tr")].map((tr) => ({
-    tr,
-    codigo: tr.querySelector(".it-codigo").value.trim(),
-    cantidad: toNum(tr.querySelector(".inp-cant").value, 0),
-    precioventa: toNum(tr.querySelector(".inp-precio").value, 0),
-    descuento: toNum(tr.querySelector(".inp-desc").value, 0),
-    fraccioniva: toNum(tr.querySelector(".inp-iva").value, 0.16),
-  }));
+  const body = getItemsBodyEl();
+  if (!body) return [];
+
+  return [...body.querySelectorAll("tr")].map((tr) => {
+    const codigo = (tr.querySelector(".it-codigo")?.value || "").trim();
+    const cantidad = toNum(
+      tr.querySelector(".inp-cant, .it-cant")?.value,
+      0
+    );
+    const precio = toNum(
+      tr.querySelector(".inp-precio, .it-precio")?.value,
+      0
+    );
+    const dctoEl = tr.querySelector(".it-dcto");
+    const descEl = tr.querySelector(".inp-desc");
+    const descuento = dctoEl
+      ? cantidad * precio * (Math.max(0, toNum(dctoEl.value, 0)) / 100)
+      : toNum(descEl?.value, 0);
+    const fraccioniva = toNum(
+      tr.querySelector(".inp-iva, .it-iva")?.value,
+      0.16
+    );
+
+    return {
+      tr,
+      codigo,
+      cantidad,
+      precioventa: precio,
+      descuento,
+      fraccioniva,
+    };
+  });
 }
 
 function recalc() {
@@ -157,13 +226,18 @@ function recalc() {
 
   rows.forEach((row, idx) => {
     const line = calc.lineas[idx];
-    const cell = row.tr.querySelector(".line-sub");
+    const cell = row.tr.querySelector(".line-sub, .it-monto");
     if (cell && line) cell.textContent = fmt(line.subtotal);
   });
 
-  $("sumSub").textContent = fmt(calc.subtotal);
-  $("sumIva").textContent = fmt(calc.iva);
-  $("sumTotal").textContent = fmt(calc.total);
+  const setText = (ids, val) => {
+    for (const id of ids) {
+      if ($(id)) $(id).textContent = fmt(val);
+    }
+  };
+  setText(["sumSub", "tSubtotal"], calc.subtotal);
+  setText(["sumIva", "tIva"], calc.iva);
+  setText(["sumTotal", "tTotal"], calc.total);
 }
 
 function buildPdfHref(idcotizacion) {
@@ -200,6 +274,9 @@ function syncPdfLink(idOverride = null) {
 }
 
 function addItemRow(item = {}, fallbackNames = new Map()) {
+  const body = getItemsBodyEl();
+  if (!body) return;
+
   const tr = document.createElement("tr");
   const targetCode = normCode(item.codigo);
   const prod = targetCode ? productosMap.get(targetCode) : null;
@@ -211,38 +288,68 @@ function addItemRow(item = {}, fallbackNames = new Map()) {
       ? fallbackLabel
       : "";
 
-  // Al editar se respeta el precio guardado en detalles_cotizaciones
   const snapshotPrice =
     item.precioventa != null
       ? Number(item.precioventa)
       : Number(prod?.preciounidad || 0);
 
-  tr.innerHTML = `
-    <td>
-      <input
-        type="text"
-        class="it-prod"
-        list="prodOptionsList"
-        placeholder="Escribe y pulsa Enter..."
-        autocomplete="off"
-        value="${esc(initialLabel)}"
-        data-selected-label="${esc(initialLabel)}"
-        data-typing="0"
-        required
-      />
-      <input type="hidden" class="it-codigo" value="${esc(item.codigo || "")}" />
-    </td>
-    <td><input type="number" class="inp-cant" step="1" min="1" max="32767" value="${item.cantidad ?? 1}" required /></td>
-    <td><input type="number" class="inp-precio" step="0.01" min="0" value="${snapshotPrice.toFixed(2)}" required /></td>
-    <td><input type="number" class="inp-desc" step="0.01" min="0" value="${item.descuento ?? 0}" /></td>
-    <td><input type="number" class="inp-iva" step="0.01" min="0" max="1" value="${item.fraccioniva ?? 0.16}" /></td>
-    <td class="num line-sub">0,00</td>
-    <td><button type="button" class="ghost btn-del">✕</button></td>
-  `;
+  const hasDctoCol = Boolean(body.closest("table")?.querySelector(".it-dcto") || $("tbodyItems"));
+
+  tr.innerHTML = hasDctoCol
+    ? `
+      <td class="cell-producto" data-label="Producto (código)">
+        <input
+          type="text"
+          class="it-prod"
+          list="prodOptionsList"
+          placeholder="Escribe y pulsa Enter..."
+          autocomplete="off"
+          value="${esc(initialLabel)}"
+          data-selected-label="${esc(initialLabel)}"
+          data-typing="0"
+          required
+        />
+        <input type="hidden" class="it-codigo" value="${esc(item.codigo || "")}" />
+      </td>
+      <td class="it-marca" data-label="Marca">${esc(prod?.marca ?? "")}</td>
+      <td data-label="Cant."><input type="number" class="it-cant inp-cant num" step="1" min="1" max="32767" value="${item.cantidad ?? 1}" required /></td>
+      <td data-label="Dcto %"><input type="number" class="it-dcto num" step="0.01" min="0" max="100" value="${item.descuento_pct ?? 0}" /></td>
+      <td data-label="Precio U."><input type="number" class="it-precio inp-precio num" step="0.01" min="0" value="${snapshotPrice.toFixed(2)}" required /></td>
+      <td data-label="IVA"><input type="number" class="it-iva inp-iva num" step="0.01" min="0" max="1" value="${item.fraccioniva ?? 0.16}" /></td>
+      <td class="num it-monto line-sub" data-label="Monto">0,00</td>
+      <td class="cell-actions">
+        <div class="row-actions">
+          <button type="button" class="btn-sm it-edit-cache" title="Actualizar producto en caché (pendiente de sync)">✎</button>
+          <button type="button" class="btn-sm btn-danger btn-del" title="Quitar">✕</button>
+        </div>
+      </td>
+    `
+    : `
+      <td>
+        <input
+          type="text"
+          class="it-prod"
+          list="prodOptionsList"
+          placeholder="Escribe y pulsa Enter..."
+          autocomplete="off"
+          value="${esc(initialLabel)}"
+          data-selected-label="${esc(initialLabel)}"
+          data-typing="0"
+          required
+        />
+        <input type="hidden" class="it-codigo" value="${esc(item.codigo || "")}" />
+      </td>
+      <td><input type="number" class="inp-cant" step="1" min="1" max="32767" value="${item.cantidad ?? 1}" required /></td>
+      <td><input type="number" class="inp-precio" step="0.01" min="0" value="${snapshotPrice.toFixed(2)}" required /></td>
+      <td><input type="number" class="inp-desc" step="0.01" min="0" value="${item.descuento ?? 0}" /></td>
+      <td><input type="number" class="inp-iva" step="0.01" min="0" max="1" value="${item.fraccioniva ?? 0.16}" /></td>
+      <td class="num line-sub">0,00</td>
+      <td><button type="button" class="ghost btn-del">✕</button></td>
+    `;
 
   const prodInput = tr.querySelector(".it-prod");
   const codeInput = tr.querySelector(".it-codigo");
-  const inpPrecio = tr.querySelector(".inp-precio");
+  const inpPrecio = tr.querySelector(".inp-precio, .it-precio");
 
   function applyProductoMatch(p) {
     if (!p) return false;
@@ -251,7 +358,9 @@ function addItemRow(item = {}, fallbackNames = new Map()) {
     prodInput.value = label;
     prodInput.dataset.selectedLabel = label;
     prodInput.dataset.typing = "0";
-    if (p.preciounidad != null) {
+    const marcaCell = tr.querySelector(".it-marca");
+    if (marcaCell) marcaCell.textContent = p.marca ?? "";
+    if (p.preciounidad != null && toNum(inpPrecio?.value, 0) === 0) {
       inpPrecio.value = Number(p.preciounidad).toFixed(2);
     }
     recalc();
@@ -273,9 +382,9 @@ function addItemRow(item = {}, fallbackNames = new Map()) {
     const match = findProductoByQuery(prodInput.value);
     if (match) {
       applyProductoMatch(match);
-      setStatus(`Seleccionado: ${match.nombreproducto || match.codigo}`);
+      setStatus(`Seleccionado: ${match.nombreproducto || match.codigo}`, "ok");
     } else {
-      setStatus(`No se encontró producto para "${prodInput.value.trim()}"`);
+      setStatus(`No se encontró producto para "${prodInput.value.trim()}"`, "err");
     }
   });
   prodInput.addEventListener("blur", () => {
@@ -293,18 +402,57 @@ function addItemRow(item = {}, fallbackNames = new Map()) {
     }
   });
 
-  tr.querySelectorAll(".inp-cant, .inp-precio, .inp-desc, .inp-iva").forEach(
-    (el) => {
-      el.addEventListener("input", recalc);
-    }
-  );
+  const editCacheBtn = tr.querySelector(".it-edit-cache");
+  if (editCacheBtn) {
+    editCacheBtn.addEventListener("click", () => {
+      const codigo = codeInput.value;
+      if (!codigo) return setStatus("Selecciona un producto primero.", "err");
+      const actual = productosMap.get(normCode(codigo)) || { codigo };
+      const nuevoNombre = prompt("Nombre del producto:", actual.nombreproducto ?? "");
+      if (nuevoNombre === null) return;
+      const nuevaMarca = prompt(
+        "Marca:",
+        actual.marca ?? tr.querySelector(".it-marca")?.textContent ?? ""
+      );
+      if (nuevaMarca === null) return;
+      const nuevoPrecio = toNum(inpPrecio?.value, 0);
+
+      productosList = markProductoDirty(
+        {
+          codigo,
+          nombreproducto: nuevoNombre.trim(),
+          marca: nuevaMarca.trim(),
+          preciounidad: nuevoPrecio,
+        },
+        productosList
+      );
+      productosMap = new Map(productosList.map((p) => [normCode(p.codigo), p]));
+      syncProdDatalist();
+      if (tr.querySelector(".it-marca")) {
+        tr.querySelector(".it-marca").textContent = nuevaMarca.trim();
+      }
+      prodInput.value = nuevoNombre.trim() || codigo;
+      prodInput.dataset.selectedLabel = prodInput.value;
+      updateSyncBadge();
+      setStatus(
+        `Producto ${codigo} actualizado en caché. Pulsa "↻ Catálogo" para subir.`,
+        "ok"
+      );
+    });
+  }
+
+  tr.querySelectorAll(
+    ".inp-cant, .inp-precio, .inp-desc, .inp-iva, .it-cant, .it-dcto, .it-precio, .it-iva"
+  ).forEach((el) => {
+    el.addEventListener("input", recalc);
+  });
 
   tr.querySelector(".btn-del").addEventListener("click", () => {
     tr.remove();
     recalc();
   });
 
-  $("itemsBody").appendChild(tr);
+  body.appendChild(tr);
   recalc();
 }
 
@@ -351,39 +499,57 @@ async function refreshCotSelect(selectId = null) {
 function resetToNew() {
   mode = "create";
   setHeaderLock(false);
-  $("idcotizacion").value = "";
+  if ($("idcotizacion")) $("idcotizacion").value = "";
 
   const now = new Date();
   const dd = String(now.getDate()).padStart(2, "0");
   const mm = String(now.getMonth() + 1).padStart(2, "0");
   const yyyy = now.getFullYear();
-  $("fecha").value = `${dd}/${mm}/${yyyy}`;
+  if ($("fecha")) $("fecha").value = `${dd}/${mm}/${yyyy}`;
 
-  if ($("condiciones")) $("condiciones").value = "";
-  if ($("tiempoentrega")) $("tiempoentrega").value = "";
+  fillSelectOptions(
+    "condiciones",
+    condicionesPago,
+    "Adelantado 100% Orden de Compra",
+    "-- Seleccionar --"
+  );
+  fillSelectOptions(
+    "tiempoentrega",
+    tiemposEntrega,
+    "8 dias",
+    "-- Seleccionar --"
+  );
   if ($("observaciones")) $("observaciones").value = "";
   if ($("tasacambio")) $("tasacambio").value = "1.0000";
+  if ($("tasaPdf")) $("tasaPdf").value = "1.0000";
 
-  $("itemsBody").innerHTML = "";
+  const sel = getCotSelectEl();
+  if (sel && sel.tagName === "INPUT") sel.value = "";
+
+  const body = getItemsBodyEl();
+  if (body) body.innerHTML = "";
   syncClienteInfo();
   syncPdfLink(null);
   addItemRow({});
   updateNavButtons();
-  setStatus("Modo: Nueva cotización");
+  setStatus("Modo: Nueva cotización", "ok");
 }
 
 async function openCotizacion(idcotizacion) {
   if (!idcotizacion) return;
   setStatus(`Cargando cotización #${idcotizacion}...`);
 
-  const data = await loadCotizacion(idcotizacion);
-  if (!data?.cotizacion) return;
+  const data = await loadCotizacion(idcotizacion, { cache: cotCache });
+  if (!data?.cotizacion) {
+    setStatus(`No se encontró la cotización #${idcotizacion}`, "err");
+    return;
+  }
 
   const { cotizacion: c, detalles, fallbackNames } = data;
 
   mode = "edit";
   setHeaderLock(true);
-  $("idcotizacion").value = c.idcotizacion;
+  if ($("idcotizacion")) $("idcotizacion").value = c.idcotizacion;
 
   const sel = getCotSelectEl();
   if (sel) {
@@ -391,19 +557,22 @@ async function openCotizacion(idcotizacion) {
     sel.dataset.selectedId = String(c.idcotizacion);
   }
 
-  $("idcliente").value = String(c.idcliente ?? "");
-  $("idempleado").value = String(c.idempleado ?? "");
-  $("fecha").value = toDisplayDate(c.fecha);
-  if ($("condiciones")) $("condiciones").value = c.condiciones || "";
-  if ($("tiempoentrega")) $("tiempoentrega").value = c.tiempoentrega || "";
+  if ($("idcliente")) $("idcliente").value = String(c.idcliente ?? "");
+  if ($("idempleado")) $("idempleado").value = String(c.idempleado ?? "");
+  if ($("fecha")) $("fecha").value = toDisplayDate(c.fecha);
+  fillSelectOptions("condiciones", condicionesPago, c.condiciones ?? "", "-- Seleccionar --");
+  fillSelectOptions("tiempoentrega", tiemposEntrega, c.tiempoentrega ?? "", "-- Seleccionar --");
   if ($("observaciones")) $("observaciones").value = c.observaciones || "";
 
   syncClienteInfo();
   syncPdfLink(c.idcotizacion);
 
-  $("itemsBody").innerHTML = "";
-  detalles.forEach((d) => addItemRow(d, fallbackNames));
-  if (!detalles.length) addItemRow({});
+  const body = getItemsBodyEl();
+  if (body) {
+    body.innerHTML = "";
+    detalles.forEach((d) => addItemRow(d, fallbackNames));
+    if (!detalles.length) addItemRow({});
+  }
 
   updateNavButtons();
   setStatus(`Editando cotización #${c.idcotizacion}`);
@@ -412,7 +581,7 @@ async function openCotizacion(idcotizacion) {
 async function stepCotizacion(delta) {
   if (!cotIds.length) return;
   const sel = getCotSelectEl();
-  const current = String(sel?.value ?? $("idcotizacion").value ?? "");
+  const current = String(sel?.value ?? $("idcotizacion")?.value ?? "");
   const idx = cotIds.indexOf(current);
   const nextIdx = idx === -1 ? 0 : idx + delta;
   if (nextIdx < 0 || nextIdx >= cotIds.length) return;
@@ -423,18 +592,18 @@ async function stepCotizacion(delta) {
 }
 
 async function handleSubmit(e) {
-  e.preventDefault();
+  if (e && typeof e.preventDefault === "function") e.preventDefault();
 
-  const fechaIso = toIsoDate($("fecha").value);
+  const fechaIso = toIsoDate($("fecha")?.value);
   if (!fechaIso) {
-    $("fecha").focus();
-    alert("Introduce una fecha válida en formato DD/MM/AAAA.");
+    $("fecha")?.focus();
+    setStatus("Introduce una fecha válida en formato DD/MM/AAAA.", "err");
     return;
   }
 
   const items = collectRowItems().filter((r) => r.codigo);
   if (!items.length) {
-    alert("Selecciona o busca al menos un producto válido.");
+    setStatus("Selecciona o busca al menos un producto válido.", "err");
     return;
   }
 
@@ -442,10 +611,10 @@ async function handleSubmit(e) {
     setStatus("Guardando...");
     const result = await saveCotizacion({
       mode,
-      idcotizacion: $("idcotizacion").value,
+      idcotizacion: $("idcotizacion")?.value,
       cabecera: {
-        idcliente: $("idcliente").value,
-        idempleado: $("idempleado").value,
+        idcliente: $("idcliente")?.value,
+        idempleado: $("idempleado")?.value,
         fecha: fechaIso,
         condiciones: $("condiciones")?.value || "",
         tiempoentrega: $("tiempoentrega")?.value || "",
@@ -459,63 +628,144 @@ async function handleSubmit(e) {
       throw new Error("El servidor no devolvió un idcotizacion válido.");
     }
 
-    // Actualiza de inmediato el ID oculto, el selector y el enlace PDF con el ID retornado
-    $("idcotizacion").value = String(savedId);
+    cotCache.delete(Number(savedId));
+    if ($("idcotizacion")) $("idcotizacion").value = String(savedId);
     syncPdfLink(savedId);
     await refreshCotSelect(savedId);
     await openCotizacion(savedId);
 
     setStatus(
-      `Guardada cotización #${savedId} (${result?.lineas_guardadas ?? items.length} líneas)`
+      `Guardada cotización #${savedId} (${result?.lineas_guardadas ?? items.length} líneas)`,
+      "ok"
     );
   } catch (err) {
     console.error(err);
-    setStatus("Error al guardar");
-    alert(`No se pudo guardar: ${err.message}`);
+    setStatus(`No se pudo guardar: ${err.message}`, "err");
+  }
+}
+
+async function handleConvertirPedido() {
+  const idcot = Number($("idcotizacion")?.value);
+  if (!Number.isFinite(idcot) || idcot <= 0) {
+    setStatus("Guarda primero la cotización antes de convertirla en pedido.", "err");
+    return;
+  }
+  if (!confirm(`¿Generar un pedido a partir de la cotización #${idcot}?`)) return;
+
+  try {
+    setStatus("Convirtiendo a pedido...");
+    const tasaRaw = $("tasacambio")?.value ?? $("tasaPdf")?.value;
+    const idPedido = await convertirCotizacionAPedido(idcot, tasaRaw);
+    setStatus(
+      `Pedido #${idPedido} generado desde la cotización #${idcot}.`,
+      "ok"
+    );
+  } catch (err) {
+    console.error(err);
+    setStatus(`Error al convertir a pedido: ${err.message}`, "err");
   }
 }
 
 export async function initCotizacionesPage() {
   if (typeof window.renderHomeButton === "function") {
-    window.renderHomeButton("#barra-acciones-cotizacion");
+    window.renderHomeButton("#homeSlot") ||
+      window.renderHomeButton("#barra-acciones-cotizacion");
   }
 
   const catalogs = await loadCotizacionCatalogs();
   clientesMap = catalogs.clientesMap;
   productosList = catalogs.productosList;
   productosMap = catalogs.productosMap;
+  condicionesPago = catalogs.condicionesPago || [];
+  tiemposEntrega = catalogs.tiemposEntrega || [];
 
-  $("idcliente").innerHTML = catalogs.clientes
-    .map(
-      (c) =>
-        `<option value="${esc(c.idcliente)}">${esc(
-          c.nombrecompania
-        )} (${esc(c.idcliente)})</option>`
-    )
-    .join("");
+  if ($("idcliente")) {
+    $("idcliente").innerHTML = [
+      '<option value="">-- Seleccionar cliente --</option>',
+      ...catalogs.clientes.map(
+        (c) =>
+          `<option value="${esc(c.idcliente)}">${esc(
+            c.nombrecompania
+          )} (${esc(c.idcliente)})</option>`
+      ),
+    ].join("");
+  }
 
-  $("idempleado").innerHTML = catalogs.empleados
-    .map(
-      (emp) =>
-        `<option value="${esc(emp.idempleado)}">${esc(emp.nombre)}</option>`
-    )
-    .join("");
+  if ($("idempleado")) {
+    $("idempleado").innerHTML = [
+      '<option value="">-- Seleccionar --</option>',
+      ...catalogs.empleados.map((emp) => {
+        const fullName = [emp.nombre, emp.apellidos].filter(Boolean).join(" ");
+        return `<option value="${esc(emp.idempleado)}">${esc(fullName)}</option>`;
+      }),
+    ].join("");
+  }
+
+  fillSelectOptions("condiciones", condicionesPago, "", "-- Seleccionar --");
+  fillSelectOptions("tiempoentrega", tiemposEntrega, "", "-- Seleccionar --");
 
   syncProdDatalist();
   syncClienteInfo();
+  updateSyncBadge();
 
-  $("cotForm").addEventListener("submit", handleSubmit);
-  $("idcliente").addEventListener("change", syncClienteInfo);
-  $("btnAddItem").addEventListener("click", () => addItemRow({}));
-  $("btnNuevo").addEventListener("click", resetToNew);
+  if ($("cotForm")) $("cotForm").addEventListener("submit", handleSubmit);
+  if ($("btnGuardar")) $("btnGuardar").addEventListener("click", handleSubmit);
+  if ($("idcliente")) $("idcliente").addEventListener("change", syncClienteInfo);
+
+  const addBtn = $("btnAddItem") || $("btnAddRow");
+  if (addBtn) addBtn.addEventListener("click", () => addItemRow({}));
+
+  if ($("btnNuevo")) $("btnNuevo").addEventListener("click", resetToNew);
+  if ($("btnNueva")) $("btnNueva").addEventListener("click", resetToNew);
 
   const sel = getCotSelectEl();
   if (sel) {
     sel.addEventListener("change", (ev) => openCotizacion(ev.target.value));
+    if (sel.tagName === "INPUT") {
+      sel.addEventListener("keydown", (ev) => {
+        if (ev.key !== "Enter") return;
+        ev.preventDefault();
+        const match = String(ev.target.value || "").match(/\d+/);
+        if (match) openCotizacion(match[0]);
+      });
+    }
   }
 
   if ($("btnPrev")) $("btnPrev").addEventListener("click", () => stepCotizacion(-1));
   if ($("btnNext")) $("btnNext").addEventListener("click", () => stepCotizacion(1));
+
+  if ($("btnSyncCatalog")) {
+    $("btnSyncCatalog").addEventListener("click", async () => {
+      try {
+        setStatus("Sincronizando catálogo (bidireccional)...", "ok");
+        const sync = await syncProductosBidireccional(true);
+        productosList = sync.productosList;
+        productosMap = sync.productosMap;
+        syncProdDatalist();
+        updateSyncBadge();
+        const currentId = $("idcotizacion")?.value;
+        if (currentId) await loadCotizacion(currentId, { cache: cotCache, forceRefresh: true });
+        setStatus(`Catálogo sincronizado (${productosList.length} productos).`, "ok");
+      } catch (err) {
+        setStatus(`Error al sincronizar catálogo: ${err.message}`, "err");
+      }
+    });
+  }
+
+  if ($("btnConvertirPedido")) {
+    $("btnConvertirPedido").addEventListener("click", handleConvertirPedido);
+  }
+
+  if ($("btnPdf")) {
+    $("btnPdf").addEventListener("click", () => {
+      const id = $("idcotizacion")?.value;
+      if (!id) {
+        return setStatus("Guarda la cotización antes de imprimir.", "err");
+      }
+      window.open(buildPdfHref(id), "_blank");
+    });
+  }
+
   if ($("tasacambio")) {
     $("tasacambio").addEventListener("input", () => syncPdfLink());
   }
@@ -524,5 +774,13 @@ export async function initCotizacionesPage() {
   }
 
   await refreshCotSelect();
-  resetToNew();
+
+  const qsId = new URLSearchParams(location.search).get("idcotizacion");
+  if (qsId) {
+    await openCotizacion(qsId);
+  } else if (cotIds.length) {
+    await openCotizacion(cotIds[0]);
+  } else {
+    resetToNew();
+  }
 }
