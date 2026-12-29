@@ -441,6 +441,21 @@ export async function initPedidosPage() {
   $("btnPrev").addEventListener("click", () => stepPedido(-1));
   $("btnNext").addEventListener("click", () => stepPedido(1));
 
-  await refreshPedidoSelect();
-  resetToNew();
+  const qsId = new URLSearchParams(location.search).get("idpedido")?.trim();
+  await refreshPedidoSelect(qsId || null);
+
+  if (qsId) {
+    // Si el pedido es más antiguo que el límite de 300 del selector, lo agregamos
+    if (!pedidoIds.includes(qsId)) {
+      const opt = document.createElement("option");
+      opt.value = qsId;
+      opt.textContent = `#${qsId}`;
+      $("pedidoSelect").appendChild(opt);
+      pedidoIds.push(qsId);
+    }
+    $("pedidoSelect").value = qsId;
+    await openPedido(qsId);
+  } else {
+    resetToNew();
+  }
 }
