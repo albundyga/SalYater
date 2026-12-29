@@ -2,8 +2,7 @@ import { waitImages } from "./cotizacion-pdf-pagination.js";
 
 /**
  * Mantiene la última URL de objeto (`blob:`) creada para el PDF actual.
- * Se revoca cada vez que se genera un nuevo archivo para evitar fugas de memoria
- * en el WebView de Android / navegador.
+ * Se revoca cada vez que se genera un nuevo archivo para evitar fugas de memoria.
  * @type {string | null}
  */
 let pdfObjectUrl = null;
@@ -23,8 +22,7 @@ export function setPdfStatus(msg, isError = false) {
 
 /**
  * Registra manejadores globales para capturar errores síncronos y promesas
- * rechazadas no controladas, reflejándolos en `#pdfStatus` (útil cuando el
- * WebView no expone consola o bloquea `alert()`).
+ * rechazadas no controladas, reflejándolos en `#pdfStatus`.
  */
 export function installGlobalErrorHandlers() {
   window.addEventListener("error", (ev) => {
@@ -41,13 +39,10 @@ export function installGlobalErrorHandlers() {
 }
 
 /**
- * Detecta si la página se está ejecutando dentro de una app nativa Capacitor
- * o en un WebView embebido de Android (donde `window.print()` y las descargas
- * `blob:` suelen fallar silenciosamente).
+ * Detecta si la página se está ejecutando dentro de Capacitor o un WebView de Android.
  * @returns {boolean}
  */
 export function esCapacitorWebView() {
-  // Puente oficial de Capacitor cuando está inyectado en el entorno nativo.
   if (
     window.Capacitor &&
     (typeof window.Capacitor.isNativePlatform === "function"
@@ -57,37 +52,97 @@ export function esCapacitorWebView() {
     return true;
   }
 
-  // Respaldo por User-Agent para WebViews de Android sin puente Capacitor visible.
   const userAgent = navigator.userAgent || "";
   return /\bAndroid\b/i.test(userAgent) &&
     (/\bwv\b/i.test(userAgent) || /\bVersion\/4\.0\b/i.test(userAgent));
 }
 
 /**
- * Construye y muestra los controles posteriores a la generación del PDF en `#pdfActions`:
- * - Botón "Compartir PDF" si el entorno soporta `navigator.share` con archivos.
- * - Enlace "Descargar PDF" apuntando a `blob:`.
- *
- * NOTA DEL PUNTO CRÍTICO: En el WebView de Android de SalYaterApp, si `canShareFile`
- * es `false`, solo se renderiza el enlace `<a download="...pdf">` sobre `blob:`. Sin un
- * `DownloadListener` nativo en el APK, pulsar ese enlace no inicia descarga ni lanza error.
- *
- * @param {Blob} blob - Contenido binario del PDF generado.
- * @param {string} fileName - Nombre base del archivo (sin extensión `.pdf`).
- * @returns {{ file: File, canShareFile: boolean }}
+ * Convierte un `Blob` a base64 por trozos para evitar desbordes de pila con `apply`.
+ * @param {Blob} blob
+ * @returns {Promise<string>}
+ */
+async function blobToBase64(blob) {
+  const buf = await blob.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+/**
+ * Devuelve el puente nativo de Android si está inyectado en el WebView.
+ * @returns {{ saveAndSharePdf: (base64Data: string, fileName: string) => void } | null}
+ */
+function getAndroidPdfBridge() {
+  const bridge = window.AndroidPdfBridge;
+  if (bridge && typeof bridge.saveAndSharePdf === "function") {
+    return bridge;
+  }
+  return null;
+}
+
+/**
+ * Intenta abrir o compartir el PDF usando el mejor mecanismo disponible en la app.
+ * @param {Blob} blob
+ * @param {File} file
+ * @param {string} fileName
+ * @returns {Promise<boolean>}
+ */
+async function abrirOSalvarEnApp(blob, file, fileName) {
+  const bridge = getAndroidPdfBridge();
+  if (bridge) {
+    setPdfStatus("Enviando PDF a Android...");
+    const base64 = await blobToBase64(blob);
+    bridge.saveAndSharePdf(base64, `${fileName}.pdf`);
+    setPdfStatus("PDF enviado al selector de Android.");
+    return true;
+  }
+
+  if (typeof navigator.share === "function") {
+    try {
+      await navigator.share({ files: [file], title: fileName });
+      setPdfStatus("PDF compartido.");
+      return true;
+    } catch (err) {
+      if (err?.name === "AbortError") {
+        setPdfStatus("Compartir cancelado. Puedes descargar el PDF.");
+        return true;
+      }
+      console.error("Error compartiendo PDF:", err);
+    }
+  }
+
+  if (pdfObjectUrl) {
+    const opened = window.open(pdfObjectUrl, "_blank", "noopener,noreferrer");
+    if (opened) {
+      setPdfStatus("PDF abierto en visor.");
+      return true;
+    }
+  }
+
+  setPdfStatus("Este WebView bloqueó la descarga/apertura. Abre esta página en Chrome.", true);
+  return false;
+}
+
+/**
+ * Construye y muestra los controles posteriores a la generación del PDF en `#pdfActions`.
+ * @param {Blob} blob
+ * @param {string} fileName
+ * @returns {{ file: File, canShareFile: boolean, hasNativeBridge: boolean }}
  */
 export function mostrarAccionesPdf(blob, fileName) {
   const actions = document.getElementById("pdfActions");
   const file = new File([blob], `${fileName}.pdf`, { type: "application/pdf" });
+  const androidBridge = getAndroidPdfBridge();
 
-  // Liberar el Blob URL anterior antes de crear el nuevo.
   if (pdfObjectUrl) URL.revokeObjectURL(pdfObjectUrl);
   pdfObjectUrl = URL.createObjectURL(blob);
-
-  // Limpiar acciones previas para evitar duplicados en reintentos.
   actions.replaceChildren();
 
-  // Verificar soporte real para compartir archivos (algunos WebViews lanzan en `canShare`).
   let canShareFile = typeof navigator.share === "function";
   if (canShareFile && typeof navigator.canShare === "function") {
     try {
@@ -117,27 +172,44 @@ export function mostrarAccionesPdf(blob, fileName) {
     actions.appendChild(shareButton);
   }
 
-  // Fallback de descarga directa (limitado en WebViews sin DownloadListener).
-  const downloadLink = document.createElement("a");
-  downloadLink.href = pdfObjectUrl;
-  downloadLink.download = `${fileName}.pdf`;
-  downloadLink.textContent = "Descargar PDF";
-  downloadLink.addEventListener("click", () => {
-    setPdfStatus("Si la descarga no comienza, usa Compartir PDF o abre esta página en Chrome.");
+  const actionButton = document.createElement("button");
+  actionButton.type = "button";
+  actionButton.textContent = androidBridge ? "Descargar / Compartir PDF" : "Abrir / Descargar PDF";
+  actionButton.addEventListener("click", async () => {
+    try {
+      const ok = await abrirOSalvarEnApp(blob, file, fileName);
+      if (!ok && !androidBridge) {
+        const tempLink = document.createElement("a");
+        tempLink.href = pdfObjectUrl;
+        tempLink.download = `${fileName}.pdf`;
+        tempLink.click();
+      }
+    } catch (err) {
+      console.error("Error procesando PDF:", err);
+      setPdfStatus(`No se pudo procesar el PDF: ${err?.message || String(err)}`, true);
+    }
   });
-  actions.appendChild(downloadLink);
+  actions.appendChild(actionButton);
+
+  if (!androidBridge) {
+    const downloadLink = document.createElement("a");
+    downloadLink.href = pdfObjectUrl;
+    downloadLink.download = `${fileName}.pdf`;
+    downloadLink.textContent = "Descargar PDF";
+    downloadLink.addEventListener("click", () => {
+      setPdfStatus("Si la descarga no comienza, usa Compartir PDF o abre esta página en Chrome.");
+    });
+    actions.appendChild(downloadLink);
+  }
 
   actions.hidden = false;
-  return { file, canShareFile };
+  return { file, canShareFile, hasNativeBridge: Boolean(androidBridge) };
 }
 
 /**
- * Renderiza el contenedor de páginas (`#app`) a un `Blob` PDF en el cliente usando
- * `html2pdf.js` (`html2canvas` + `jsPDF`), expone las acciones en `#pdfActions` e
- * intenta disparar `navigator.share` automáticamente si está disponible.
- *
- * @param {HTMLElement} appEl - Contenedor que agrupa las páginas `.page`.
- * @param {string} fileName - Nombre base del archivo PDF a exportar.
+ * Renderiza `#app` a un `Blob` PDF en el cliente usando `html2pdf.js`.
+ * @param {HTMLElement} appEl
+ * @param {string} fileName
  * @returns {Promise<void>}
  */
 export async function generarPdfCliente(appEl, fileName) {
@@ -154,7 +226,7 @@ export async function generarPdfCliente(appEl, fileName) {
     filename: `${fileName}.pdf`,
     image: { type: "jpeg", quality: 0.95 },
     html2canvas: {
-      scale: 1.5, // Balance entre nitidez y consumo de RAM en WebView Android.
+      scale: 1.5,
       useCORS: true,
       logging: false,
       backgroundColor: "#ffffff"
@@ -169,7 +241,6 @@ export async function generarPdfCliente(appEl, fileName) {
 
   try {
     setPdfStatus("Paso 2/3: renderizando PDF con html2canvas...");
-    // Límite de 15s para evitar que el botón quede bloqueado indefinidamente si cuelga el canvas.
     const blob = await Promise.race([
       window.html2pdf().set(opt).from(appEl).outputPdf("blob"),
       new Promise((_, reject) =>
@@ -178,7 +249,17 @@ export async function generarPdfCliente(appEl, fileName) {
     ]);
 
     setPdfStatus(`Paso 3/3: PDF generado (${Math.round(blob.size / 1024)} KB).`);
-    const { file, canShareFile } = mostrarAccionesPdf(blob, fileName);
+    const { file, canShareFile, hasNativeBridge } = mostrarAccionesPdf(blob, fileName);
+
+    if (hasNativeBridge) {
+      try {
+        await abrirOSalvarEnApp(blob, file, fileName);
+        return;
+      } catch (err) {
+        console.error("Error en puente Android:", err);
+        setPdfStatus("PDF listo. Pulsa Descargar / Compartir PDF.");
+      }
+    }
 
     if (canShareFile) {
       try {
@@ -193,21 +274,17 @@ export async function generarPdfCliente(appEl, fileName) {
         console.error("Error compartiendo PDF:", err);
         setPdfStatus("No se pudo abrir el selector. Elige Compartir PDF o Descargar PDF.");
       }
-    } else {
+    } else if (!hasNativeBridge) {
       setPdfStatus("PDF listo. Elige Descargar PDF.");
     }
   } finally {
-    // Restaurar sombras y márgenes de previsualización aunque falle la exportación.
     document.body.classList.remove("exporting");
   }
 }
 
 /**
- * Conecta el botón `#btnPrintPdf`:
- * - En navegador de escritorio/móvil estándar: dispara `window.print()`.
- * - En WebView de app: bloquea el botón durante la generación y llama a `generarPdfCliente`.
- *
- * @param {HTMLElement} appEl - Contenedor de páginas de la cotización.
+ * Conecta `#btnPrintPdf` para imprimir en navegador o exportar en WebView.
+ * @param {HTMLElement} appEl
  */
 export function setupPdfButton(appEl) {
   const btn = document.getElementById("btnPrintPdf");
