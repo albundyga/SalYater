@@ -2,6 +2,7 @@
  * Capa de acceso a datos y validación para Productos (productos-service.js).
  */
 import { sb } from "./sb.js";
+import { fetchAllPages } from "./paginated-query.js";
 
 export const PRODUCTO_COLS = [
   "codigo",
@@ -62,22 +63,11 @@ export function buildProductoPayload(form) {
 }
 
 export async function fetchAllProductos(onProgress = null) {
-  const all = [];
-  const pageSize = 1000;
-  let offset = 0;
   const cols = PRODUCTO_COLS.join(",");
-
-  while (true) {
-    const batch = await sb(
-      `productos?select=${cols}&order=nombreproducto.asc&limit=${pageSize}&offset=${offset}`
-    );
-    if (!Array.isArray(batch) || !batch.length) break;
-    all.push(...batch);
-    if (typeof onProgress === "function") onProgress(all.length);
-    if (batch.length < pageSize) break;
-    offset += pageSize;
-  }
-  return all;
+  return fetchAllPages(
+    `productos?select=${cols}&order=nombreproducto.asc`,
+    { onProgress }
+  );
 }
 
 export async function loadProductosCatalog(onProgress = null) {

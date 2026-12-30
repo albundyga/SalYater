@@ -223,7 +223,7 @@
 
 <script src="./js/nav.js"></script>
 <script type="module">
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./js/config.js";
+import { sb } from "./js/sb.js";
 import { esc } from "./js/format.js";
 
 const FIELDS = [
@@ -252,28 +252,6 @@ function updateModoBadge() {
   $("modoBadge").textContent = currentId === null
     ? "Modo: Nuevo proveedor"
     : `Editando: ${currentId} (${allProveedores.length} reg.)`;
-}
-
-async function sb(path, options = {}) {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
-    ...options,
-    headers: {
-      apikey: SUPABASE_ANON_KEY,
-      Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-      "Content-Type": "application/json",
-      ...(options.headers || {})
-    }
-  });
-  const text = await res.text();
-  if (!res.ok) {
-    let detail = text;
-    try {
-      const j = JSON.parse(text);
-      detail = j.message || j.details || j.hint || text;
-    } catch {}
-    throw new Error(`HTTP ${res.status}: ${detail}`);
-  }
-  return text ? JSON.parse(text) : null;
 }
 
 function renderSelect() {

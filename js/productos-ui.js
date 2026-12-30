@@ -7,11 +7,21 @@ import {
   loadProductosCatalog,
   saveProducto,
 } from "./productos-service.js";
+import { createProductoSearchIndex } from "./productos-search.js";
 
 const $ = (id) => document.getElementById(id);
 
+const SEARCH_FIELDS = [
+  "codigo",
+  "nombreproducto",
+  "marca",
+  "categoria",
+  "nombrecompania",
+];
+
 let allProductos = [];
 let filteredProductos = [];
+let productoSearchIndex = createProductoSearchIndex([], SEARCH_FIELDS);
 let proveedores = [];
 let currentId = null;
 
@@ -73,13 +83,7 @@ function updateNavButtons() {
 
 function applyFilter() {
   const q = $("txtBuscar").value.trim().toLowerCase();
-  filteredProductos = !q
-    ? [...allProductos]
-    : allProductos.filter((p) =>
-        [p.codigo, p.nombreproducto, p.marca, p.categoria, p.nombrecompania].some(
-          (v) => String(v ?? "").toLowerCase().includes(q)
-        )
-      );
+  filteredProductos = productoSearchIndex.search(q);
   renderSelect();
 }
 
@@ -175,6 +179,7 @@ async function loadData(selectId = null, statusMessage = null) {
   });
   proveedores = data.proveedores;
   allProductos = data.productos;
+  productoSearchIndex = createProductoSearchIndex(allProductos, SEARCH_FIELDS);
   applyFilter();
 
   const target = selectId ?? currentId ?? filteredProductos[0]?.codigo ?? null;

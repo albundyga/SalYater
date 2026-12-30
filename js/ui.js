@@ -1,4 +1,5 @@
 import { DEFAULT_PRINTER } from "./config.js";
+import { createCalibrationLoader } from "./calibration-loader.js";
 import {
   openLocalDB,
   cacheCalibration,
@@ -17,6 +18,7 @@ let currentPrinter = DEFAULT_PRINTER;
 let calibrationRows = [];
 let pedidoIds = [];
 let currentPedidoId = null;
+const loadCalibrationRows = createCalibrationLoader(fetchCalibration);
 
 const el = (id) => document.getElementById(id);
 
@@ -37,19 +39,34 @@ async function loadPrinterList() {
     select.innerHTML = [...set].sort().map((p) =>
       `<option value="${p}" ${p === currentPrinter ? "selected" : ""}>${p}</option>`
     ).join("");
-  } catch {
+  } catch (err) {
+    console.warn("Error cargando impresoras:", err);
     select.innerHTML = `<option value="${DEFAULT_PRINTER}">${DEFAULT_PRINTER}</option>`;
   }
 }
 
 async function loadCalibration(printer) {
-  try {
-    calibrationRows = (await fetchCalibration(printer)) || [];
-    cacheCalibration(calibrationRows);
-    el("dbStatus").textContent = `Supabase: ${calibrationRows.length} campos (${printer})`;
-  } catch (err) {
+  calibrationRows = [];
+  applyCalibrationToDOM(calibrationRows);
+  renderCalibrationTable(calibrationRows);
+  syncFieldInputs();
+  el("dbStatus").textContent = `Cargando calibración (${printer})...`;
+
+  const result = await loadCalibrationRows(printer);
+  if (result.stale) return;
+  calibrationRows = result.rows;
+
+  if (result.error) {
+    const err = result.error;
     console.warn("Error cargando calibración:", err);
     el("dbStatus").textContent = `Offline (${printer})`;
+  } else {
+    try {
+      cacheCalibration(calibrationRows);
+    } catch (err) {
+      console.warn("Error guardando caché de calibración:", err);
+    }
+    el("dbStatus").textContent = `Supabase: ${calibrationRows.length} campos (${printer})`;
   }
   applyCalibrationToDOM(calibrationRows);
   renderCalibrationTable(calibrationRows);
@@ -65,7 +82,14 @@ async function loadPedidoList() {
 
 async function loadPedido(idpedido) {
   if (!idpedido) return;
-  const rows = await fetchPedidoRows(idpedido);
+  let rows;
+  try {
+    rows = await fetchPedidoRows(idpedido);
+  } catch (err) {
+    console.error("Error cargando pedido:", err);
+    el("dbStatus").textContent = `Error cargando pedido #${idpedido}: ${err.message}`;
+    return;
+  }
   const model = mapPedidoRows(rows);
   if (!model) {
     el("dbStatus").textContent = `Pedido #${idpedido} sin filas`;
@@ -110,11 +134,20 @@ function stepPedido(delta) {
 }
 
 (async () => {
-  await openLocalDB();
+  try {
+    await openLocalDB();
+  } catch (err) {
+    console.warn("Caché local de calibración no disponible:", err);
+  }
   await loadPrinterList();
   await loadCalibration(currentPrinter);
-  await loadPedidoList();
-  if (currentPedidoId != null) await loadPedido(currentPedidoId);
+  try {
+    await loadPedidoList();
+    if (currentPedidoId != null) await loadPedido(currentPedidoId);
+  } catch (err) {
+    console.error("Error cargando pedidos:", err);
+    el("dbStatus").textContent = `Error cargando pedidos: ${err.message}`;
+  }
 
   el("pedidoSelect").addEventListener("change", (e) => loadPedido(Number(e.target.value)));
   el("pedidoInput").addEventListener("change", (e) => loadPedido(Number(e.target.value)));
@@ -130,16 +163,21 @@ function stepPedido(delta) {
   el("addPrinterBtn").addEventListener("click", async () => {
     const name = el("newPrinterName").value.trim();
     if (!name || !calibrationRows.length) return;
-    const clones = calibrationRows.map(({ actualizado_en, ...rest }) => ({
-      ...rest,
-      impresora: name,
-      actualizado_en: new Date().toISOString()
-    }));
-    await upsertCalibrationRows(clones);
-    el("newPrinterName").value = "";
-    currentPrinter = name;
-    await loadPrinterList();
-    await loadCalibration(currentPrinter);
+    try {
+      const clones = calibrationRows.map(({ actualizado_en, ...rest }) => ({
+        ...rest,
+        impresora: name,
+        actualizado_en: new Date().toISOString()
+      }));
+      await upsertCalibrationRows(clones);
+      el("newPrinterName").value = "";
+      currentPrinter = name;
+      await loadPrinterList();
+      await loadCalibration(currentPrinter);
+    } catch (err) {
+      console.error("Error creando perfil de impresora:", err);
+      el("dbStatus").textContent = `Error creando perfil: ${err.message}`;
+    }
   });
 
   el("fieldSelect").addEventListener("change", syncFieldInputs);
@@ -155,11 +193,23 @@ function stepPedido(delta) {
     });
   });
 
-  el("saveSupabaseBtn").addEventListener("click", saveActiveField);
+  el("saveSupabaseBtn").addEventListener("click", async () => {
+    try {
+      await saveActiveField();
+    } catch (err) {
+      console.error("Error guardando calibración:", err);
+      el("dbStatus").textContent = `Error guardando calibración: ${err.message}`;
+    }
+  });
   el("resetFieldBtn").addEventListener("click", async () => {
     el("fieldDx").value = 0;
     el("fieldDy").value = 0;
-    await saveActiveField();
+    try {
+      await saveActiveField();
+    } catch (err) {
+      console.error("Error restableciendo calibración:", err);
+      el("dbStatus").textContent = `Error restableciendo calibración: ${err.message}`;
+    }
   });
 
   const sheet = el("sheet");

@@ -4,7 +4,6 @@ export const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiO
 export const VIEW_NAME = "vista_pedido_impresion";
 export const CAL_TABLE = "impresoras_campos_calibracion";
 export const DEFAULT_PRINTER = "HPCP1215";
-export const MAX_ITEMS = 15;
 
 export const DB_NAME = "SalYaterCalibracionDB";
 export const STORE_NAME = "impresoras_calibracion_cache";

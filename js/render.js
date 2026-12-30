@@ -1,4 +1,4 @@
-import { fmtMoney } from "./mapper.js";
+import { fmtMoney } from "./format.js";
 
 function escapeHtml(v) {
   return String(v ?? "")

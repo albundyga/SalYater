@@ -70,7 +70,7 @@ export async function sb(path, opts = {}) {
   if (!res.ok) {
     const detail =
       typeof parsed === "object" && parsed !== null
-        ? parsed.message || parsed.error || JSON.stringify(parsed)
+        ? parsed.message || parsed.details || parsed.hint || parsed.error || JSON.stringify(parsed)
         : rawText || res.statusText;
     const err = new Error(`Supabase REST ${res.status} (${cleanPath}): ${detail}`);
     err.status = res.status;

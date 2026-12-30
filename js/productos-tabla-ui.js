@@ -6,8 +6,9 @@
  * - `./js/format.js` (`esc`) para escapado seguro en HTML.
  * - `./js/productos-modal-editor.js` (cargado bajo demanda) para el modal de alta y edición inline.
  */
-import { sb } from "./sb.js";
 import { esc } from "./format.js";
+import { fetchAllPages } from "./paginated-query.js";
+import { createProductoSearchIndex } from "./productos-search.js";
 
 const COLS = [
   "codigo",
@@ -47,22 +48,11 @@ function fmtNum(v) {
  * @returns {Promise<Array<Object>>}
  */
 async function fetchAllProductos(onProgress) {
-  const pageSize = 1000;
-  let offset = 0;
-  const acc = [];
   const select = COLS.join(",");
-
-  while (true) {
-    const batch = await sb(
-      `productos?select=${select}&order=codigo.asc&limit=${pageSize}&offset=${offset}`
-    );
-    if (!Array.isArray(batch) || batch.length === 0) break;
-    acc.push(...batch);
-    onProgress?.(acc.length);
-    if (batch.length < pageSize) break;
-    offset += pageSize;
-  }
-  return acc;
+  return fetchAllPages(
+    `productos?select=${select}&order=codigo.asc`,
+    { onProgress }
+  );
 }
 
 /**
@@ -71,6 +61,14 @@ async function fetchAllProductos(onProgress) {
 export async function initProductosTablaPage() {
   let allRows = [];
   let filteredRows = [];
+  const SEARCH_FIELDS = [
+    "codigo",
+    "nombreproducto",
+    "marca",
+    "nombrecompania",
+    "adicional",
+  ];
+  let productoSearchIndex = createProductoSearchIndex(allRows, SEARCH_FIELDS);
   let sortCol = "codigo";
   let sortDir = "asc"; // "asc" | "desc"
   let sortType = "text";
@@ -188,20 +186,11 @@ export async function initProductosTablaPage() {
     const cat = $("selCategoria").value;
     const estado = $("selEstado").value;
 
-    filteredRows = allRows.filter((r) => {
+    const searchResults = q ? productoSearchIndex.search(q) : allRows;
+    filteredRows = searchResults.filter((r) => {
       if (cat && (r.categoria || "").trim() !== cat) return false;
       if (estado === "active" && Boolean(r.suspendido)) return false;
       if (estado === "suspended" && !Boolean(r.suspendido)) return false;
-      if (q) {
-        const hay = [
-          r.codigo,
-          r.nombreproducto,
-          r.marca,
-          r.nombrecompania,
-          r.adicional,
-        ].some((v) => String(v ?? "").toLowerCase().includes(q));
-        if (!hay) return false;
-      }
       return true;
     });
 
@@ -219,7 +208,10 @@ export async function initProductosTablaPage() {
       () => allRows,
       (updated) => {
         const idx = allRows.findIndex((r) => r.codigo === updated.codigo);
-        if (idx >= 0) allRows[idx] = { ...allRows[idx], ...updated };
+        if (idx >= 0) {
+          allRows[idx] = { ...allRows[idx], ...updated };
+          productoSearchIndex = createProductoSearchIndex(allRows, SEARCH_FIELDS);
+        }
       },
       (msg, isErr) => setStatusMsg(msg, isErr)
     );
@@ -231,6 +223,7 @@ export async function initProductosTablaPage() {
       allRows = await fetchAllProductos((count) =>
         setStatusMsg(`Cargando productos... (${count} registros)`)
       );
+      productoSearchIndex = createProductoSearchIndex(allRows, SEARCH_FIELDS);
       populateCategorias(allRows);
       page = 1;
       applyFiltersAndSort();
@@ -254,6 +247,7 @@ export async function initProductosTablaPage() {
         const idx = allRows.findIndex((r) => r.codigo === row.codigo);
         if (idx >= 0) allRows[idx] = { ...allRows[idx], ...row };
         else if (isNew) allRows.push(row);
+        productoSearchIndex = createProductoSearchIndex(allRows, SEARCH_FIELDS);
         populateCategorias(allRows);
         applyFiltersAndSort();
       },

@@ -7,6 +7,7 @@
  */
 import { sb, sbRpc } from "./sb.js";
 import { normCode, validarLineasDocumento, toNum } from "./calc-documento.js";
+import { fetchAllPages } from "./paginated-query.js";
 
 /**
  * Carga en paralelo los catálogos base (clientes, empleados, productos) y
@@ -16,7 +17,9 @@ export async function loadCatalogs() {
   const [clientes, empleados, productos] = await Promise.all([
     sb("clientes?select=idcliente,nombrecompania,direccion,telefono,rif&order=nombrecompania.asc"),
     sb("empleados?select=idempleado,nombre&order=nombre.asc"),
-    sb("productos?select=codigo,nombreproducto,preciounidad&order=nombreproducto.asc"),
+    fetchAllPages(
+      "productos?select=codigo,nombreproducto,preciounidad&order=nombreproducto.asc"
+    ),
   ]);
 
   const clientesRows = Array.isArray(clientes) ? clientes : [];
