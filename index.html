@@ -161,24 +161,19 @@
   </div>
 
   <script type="module">
-    import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./js/config.js";
+    import { sb } from "./js/sb.js";
 
     const pill = document.getElementById("connPill");
 
     (async () => {
       try {
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/cotizaciones?select=idcotizacion&limit=1`, {
-          headers: {
-            apikey: SUPABASE_ANON_KEY,
-            Authorization: `Bearer ${SUPABASE_ANON_KEY}`
-          }
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        await sb("cotizaciones?select=idcotizacion&limit=1");
         pill.className = "pill ok";
         pill.textContent = "Supabase conectado";
       } catch (err) {
         pill.className = "pill err";
-        pill.textContent = `Sin conexión (${err.message})`;
+        const error = err.status ? `HTTP ${err.status}` : err.message;
+        pill.textContent = `Sin conexión (${error})`;
       }
     })();
   </script>

@@ -1,18 +1,6 @@
-export const MAX_ITEMS = 25;
-
-export function fmtDate(val) {
-  if (!val) return "";
-  const s = String(val).slice(0, 10);
-  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : s;
-}
-
-export function fmtMoney(n) {
-  return Number(n || 0).toLocaleString("es-VE", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
-}
+import { fmtDate, fmtMoney } from "./format.js";
+import { calcularTotalesDocumento } from "./calc-documento.js";
+import { MAX_PRINT_ITEMS } from "./limits.js";
 
 export function mapPedidoRows(rows) {
   if (!rows || !rows.length) return null;
@@ -30,24 +18,27 @@ export function mapPedidoRows(rows) {
     const precioventa = precioventaDiv * tasa;
     const descuento = descuentoDiv * tasa;
 
-    const lineSub = Math.max(0, cantidad * precioventa - descuento);
-    const lineIva = lineSub * fraccioniva;
-
     return {
       cantidad,
       descripcion: r.nombreproducto || "",
       precioventa,
-      lineSub,
-      lineIva
+      descuento,
+      fraccioniva,
     };
   });
 
-  const items = itemsAll.slice(0, MAX_ITEMS);
-  const overflowCount = Math.max(0, itemsAll.length - MAX_ITEMS);
+  const visibleItems = itemsAll.slice(0, MAX_PRINT_ITEMS);
+  const totals = calcularTotalesDocumento(visibleItems, "precioventa");
+  const items = visibleItems.map((item, index) => ({
+    cantidad: item.cantidad,
+    descripcion: item.descripcion,
+    precioventa: item.precioventa,
+    lineSub: totals.lineas[index].subtotal,
+    lineIva: totals.lineas[index].iva,
+  }));
+  const overflowCount = Math.max(0, itemsAll.length - MAX_PRINT_ITEMS);
 
-  const subtotal = items.reduce((acc, i) => acc + i.lineSub, 0);
-  const iva = items.reduce((acc, i) => acc + i.lineIva, 0);
-  const total = subtotal + iva;
+  const { subtotal, iva, total } = totals;
   const alicuotaPct = h.fraccioniva != null ? Math.round(Number(h.fraccioniva) * 100) : 16;
 
   return {

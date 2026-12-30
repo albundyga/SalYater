@@ -6,8 +6,7 @@
  * divisas (sin DOM, sin red ni formato regional `es-VE`), para que la grilla
  * y la validación previa al RPC sean deterministas.
  */
-
-const MAX_SMALLINT = 32767;
+import { MAX_SMALLINT } from "./limits.js";
 
 /**
  * Convierte entradas de formularios o JSON a número finito.

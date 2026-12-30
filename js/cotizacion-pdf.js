@@ -1,4 +1,4 @@
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
+import { sb } from "./sb.js";
 import { esc, fmtMoney } from "./format.js";
 import { paginateItems } from "./cotizacion-pdf-pagination.js";
 import { installGlobalErrorHandlers, setupPdfButton } from "./cotizacion-pdf-export.js";
@@ -21,22 +21,19 @@ async function run() {
     return;
   }
 
-  const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/vista_cotizacion_impresion?idcotizacion=eq.${encodeURIComponent(id)}&select=*&order=codigo.asc`,
-    {
-      headers: {
-        apikey: SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${SUPABASE_ANON_KEY}`
-      }
+  let rows;
+  try {
+    rows = await sb(
+      `vista_cotizacion_impresion?idcotizacion=eq.${encodeURIComponent(id)}&select=*&order=codigo.asc`
+    );
+  } catch (err) {
+    if (err.status) {
+      appEl.innerHTML = `<div class="err">Error HTTP ${err.status} al consultar Supabase.</div>`;
+      return;
     }
-  );
-
-  if (!res.ok) {
-    appEl.innerHTML = `<div class="err">Error HTTP ${res.status} al consultar Supabase.</div>`;
-    return;
+    throw err;
   }
 
-  const rows = await res.json();
   if (!rows?.length) {
     appEl.innerHTML = `<div class="err">No se encontró la cotización #${esc(id)}.</div>`;
     return;

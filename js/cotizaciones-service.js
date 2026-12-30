@@ -6,11 +6,9 @@
  * `crear_pedido_desde_cotizacion`) frente a `cotizaciones-ui.js`.
  */
 import { sb, sbRpc } from "./sb.js";
-import {
-  normCode,
-  validarLineasDocumento,
-  MAX_SMALLINT,
-} from "./calc-documento.js";
+import { fetchAllPages } from "./paginated-query.js";
+import { normCode, validarLineasDocumento } from "./calc-documento.js";
+import { MAX_SMALLINT } from "./limits.js";
 
 const CACHE_KEY = "salyater_productos_cache_v1";
 const DIRTY_KEY = "salyater_productos_dirty_v1";
@@ -87,21 +85,10 @@ export function markProductoDirty(prod, currentProductos = []) {
 }
 
 async function fetchAllProductos() {
-  const all = [];
-  const pageSize = 1000;
-  let offset = 0;
-
-  while (true) {
-    const batch = await sb(
-      `productos?select=codigo,nombreproducto,marca,preciounidad&order=nombreproducto.asc&limit=${pageSize}&offset=${offset}`
-    );
-    if (!Array.isArray(batch) || !batch.length) break;
-    all.push(...batch);
-    if (batch.length < pageSize) break;
-    offset += pageSize;
-  }
-
-  return sortProductosByNombre(all);
+  const rows = await fetchAllPages(
+    "productos?select=codigo,nombreproducto,marca,preciounidad&order=nombreproducto.asc"
+  );
+  return sortProductosByNombre(rows);
 }
 
 /**

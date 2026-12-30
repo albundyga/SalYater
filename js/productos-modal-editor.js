@@ -1,8 +1,8 @@
 /**
  * Modal de alta con insert/upsert por campo + edición inline de tabla para productos-tabla.html.
  */
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
 import { esc } from "./format.js";
+import { sb } from "./sb.js";
 
 const EDITABLE_COLS = [
   "nombreproducto",
@@ -28,12 +28,6 @@ let state = {
   onRowSaved: () => {},
 };
 
-const headersJson = {
-  apikey: SUPABASE_ANON_KEY,
-  Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-  "Content-Type": "application/json",
-};
-
 function parseFieldValue(col, raw) {
   const s = String(raw ?? "").trim();
   if (col === "suspendido") return s === "true" || s === "1";
@@ -54,12 +48,13 @@ function parseFieldValue(col, raw) {
 
 async function loadProveedores() {
   if (proveedoresCache) return proveedoresCache;
-  const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/proveedores?select=nombrecompania&order=nombrecompania.asc`,
-    { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` } }
-  );
-  if (!res.ok) return [];
-  const rows = await res.json();
+  let rows;
+  try {
+    rows = await sb("proveedores?select=nombrecompania&order=nombrecompania.asc");
+  } catch (err) {
+    if (err.status) return [];
+    throw err;
+  }
   proveedoresCache = Array.isArray(rows) ? rows.map((r) => r.nombrecompania) : [];
   return proveedoresCache;
 }
@@ -159,14 +154,12 @@ async function handleModalFieldChange(input) {
       const payload = { codigo };
       if (col !== "codigo") payload[col] = val;
 
-      const res = await fetch(`${SUPABASE_URL}/rest/v1/productos`, {
+      const [created] = await sb("productos", {
         method: "POST",
-        headers: { ...headersJson, Prefer: "return=representation" },
-        body: JSON.stringify(payload),
+        headers: { Prefer: "return=representation" },
+        body: payload,
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
 
-      const [created] = await res.json();
       const row = created || payload;
       state.insertedCode = row.codigo;
       codigoInput.readOnly = true;
@@ -174,17 +167,14 @@ async function handleModalFieldChange(input) {
       setModalStatus(`Insertado ${row.codigo} (guardado en BD).`);
     } else {
       if (col === "codigo") return;
-      const res = await fetch(
-        `${SUPABASE_URL}/rest/v1/productos?codigo=eq.${encodeURIComponent(state.insertedCode)}`,
+      const [updated] = await sb(
+        `productos?codigo=eq.${encodeURIComponent(state.insertedCode)}`,
         {
           method: "PATCH",
-          headers: { ...headersJson, Prefer: "return=representation" },
-          body: JSON.stringify({ [col]: val }),
+          headers: { Prefer: "return=representation" },
+          body: { [col]: val },
         }
       );
-      if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
-
-      const [updated] = await res.json();
       const row = updated || { codigo: state.insertedCode, [col]: val };
       state.onRowSaved(row, false);
       setModalStatus(`Actualizado ${col} en ${state.insertedCode}.`);
@@ -235,20 +225,21 @@ export async function patchProductoCell(codigo, col, rawValue, onStatus) {
     return null;
   }
 
-  const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/productos?codigo=eq.${encodeURIComponent(codigo)}`,
-    {
-      method: "PATCH",
-      headers: { ...headersJson, Prefer: "return=representation" },
-      body: JSON.stringify({ [col]: val }),
-    }
-  );
-  if (!res.ok) {
-    const msg = `HTTP ${res.status}: ${await res.text()}`;
-    onStatus?.(msg, true);
+  let updated;
+  try {
+    [updated] = await sb(
+      `productos?codigo=eq.${encodeURIComponent(codigo)}`,
+      {
+        method: "PATCH",
+        headers: { Prefer: "return=representation" },
+        body: { [col]: val },
+      }
+    );
+  } catch (err) {
+    if (!err.status) throw err;
+    onStatus?.(err.message, true);
     return null;
   }
-  const [updated] = await res.json();
   onStatus?.(`Guardado ${col} de ${codigo}.`, false);
   return updated || { codigo, [col]: val };
 }

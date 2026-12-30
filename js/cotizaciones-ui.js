@@ -6,26 +6,20 @@
  * create/edit, catálogos en memoria, navegación histórica, sincronización de
  * catálogo, conversión a pedido y enlace al PDF).
  */
-import { esc } from "./format.js";
-import { normCode, calcularTotalesDocumento, toNum } from "./calc-documento.js";
+import { esc, toDisplayDate, toIsoDate } from "./format.js";
+import { toNum } from "./calc-documento.js";
+import { createCotizacionesItemsUI } from "./cotizaciones-items-ui.js";
 import {
   loadCotizacionCatalogs,
   loadCotizacionList,
   loadCotizacion,
   saveCotizacion,
   syncProductosBidireccional,
-  markProductoDirty,
   getDirtyProductMap,
   convertirCotizacionAPedido,
 } from "./cotizaciones-service.js";
 
 const $ = (id) => document.getElementById(id);
-
-const fmt = (n) =>
-  Number(n || 0).toLocaleString("es-VE", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
 
 let clientesMap = new Map();
 let productosList = [];
@@ -36,6 +30,7 @@ let cotRows = [];
 let cotIds = [];
 const cotCache = new Map();
 let mode = "create"; // "create" | "edit"
+let itemsUI;
 
 function setStatus(msg, type = "") {
   const el = $("status");
@@ -124,122 +119,6 @@ function fillSelectOptions(selectId, list, currentValue = "", placeholder = "-- 
   sel.innerHTML = opts.join("");
 }
 
-function syncProdDatalist() {
-  const dl = $("prodOptionsList");
-  if (!dl) return;
-  dl.innerHTML = productosList
-    .map((p) => `<option value="${esc(p.nombreproducto || p.codigo)}"></option>`)
-    .join("");
-}
-
-function findProductoByQuery(q) {
-  const s = String(q || "").trim().toLowerCase();
-  if (!s) return null;
-
-  const exact = productosList.find(
-    (p) =>
-      String(p.nombreproducto || "").toLowerCase() === s ||
-      String(p.codigo || "").toLowerCase() === s
-  );
-  if (exact) return exact;
-
-  const prefix = productosList.find(
-    (p) =>
-      String(p.nombreproducto || "").toLowerCase().startsWith(s) ||
-      String(p.codigo || "").toLowerCase().startsWith(s)
-  );
-  if (prefix) return prefix;
-
-  return (
-    productosList.find(
-      (p) =>
-        String(p.nombreproducto || "").toLowerCase().includes(s) ||
-        String(p.codigo || "").toLowerCase().includes(s)
-    ) || null
-  );
-}
-
-// Conversión entre formato visible (DD/MM/AAAA) e ISO (YYYY-MM-DD) para PostgreSQL
-function toDisplayDate(val) {
-  if (!val) return "";
-  const s = String(val).slice(0, 10);
-  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : s;
-}
-
-function toIsoDate(val) {
-  const s = String(val ?? "").trim();
-  const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-  if (!m) return null;
-  const d = Number(m[1]);
-  const mo = Number(m[2]);
-  const y = Number(m[3]);
-  const dt = new Date(Date.UTC(y, mo - 1, d));
-  if (
-    dt.getUTCFullYear() !== y ||
-    dt.getUTCMonth() !== mo - 1 ||
-    dt.getUTCDate() !== d
-  ) {
-    return null;
-  }
-  return `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-}
-
-function collectRowItems() {
-  const body = getItemsBodyEl();
-  if (!body) return [];
-
-  return [...body.querySelectorAll("tr")].map((tr) => {
-    const codigo = (tr.querySelector(".it-codigo")?.value || "").trim();
-    const cantidad = toNum(
-      tr.querySelector(".inp-cant, .it-cant")?.value,
-      0
-    );
-    const precio = toNum(
-      tr.querySelector(".inp-precio, .it-precio")?.value,
-      0
-    );
-    const dctoEl = tr.querySelector(".it-dcto");
-    const descEl = tr.querySelector(".inp-desc");
-    const descuento = dctoEl
-      ? cantidad * precio * (Math.max(0, toNum(dctoEl.value, 0)) / 100)
-      : toNum(descEl?.value, 0);
-    const fraccioniva = toNum(
-      tr.querySelector(".inp-iva, .it-iva")?.value,
-      0.16
-    );
-
-    return {
-      tr,
-      codigo,
-      cantidad,
-      precioventa: precio,
-      descuento,
-      fraccioniva,
-    };
-  });
-}
-
-function recalc() {
-  const rows = collectRowItems();
-  const calc = calcularTotalesDocumento(rows, "precioventa");
-
-  rows.forEach((row, idx) => {
-    const line = calc.lineas[idx];
-    const cell = row.tr.querySelector(".line-sub, .it-monto");
-    if (cell && line) cell.textContent = fmt(line.subtotal);
-  });
-
-  const setText = (ids, val) => {
-    for (const id of ids) {
-      if ($(id)) $(id).textContent = fmt(val);
-    }
-  };
-  setText(["sumSub", "tSubtotal"], calc.subtotal);
-  setText(["sumIva", "tIva"], calc.iva);
-  setText(["sumTotal", "tTotal"], calc.total);
-}
-
 function buildPdfHref(idcotizacion) {
   const tasa = toNum($("tasacambio")?.value ?? $("tasaPdf")?.value, 1);
   const safeTasa = tasa > 0 ? tasa : 1;
@@ -271,189 +150,6 @@ function syncPdfLink(idOverride = null) {
         }
       }
     });
-}
-
-function addItemRow(item = {}, fallbackNames = new Map()) {
-  const body = getItemsBodyEl();
-  if (!body) return;
-
-  const tr = document.createElement("tr");
-  const targetCode = normCode(item.codigo);
-  const prod = targetCode ? productosMap.get(targetCode) : null;
-  const fallbackLabel =
-    fallbackNames.get(targetCode) || item.nombreproducto || targetCode;
-  const initialLabel = prod
-    ? prod.nombreproducto || prod.codigo
-    : targetCode
-      ? fallbackLabel
-      : "";
-
-  const snapshotPrice =
-    item.precioventa != null
-      ? Number(item.precioventa)
-      : Number(prod?.preciounidad || 0);
-
-  const hasDctoCol = Boolean(body.closest("table")?.querySelector(".it-dcto") || $("tbodyItems"));
-
-  tr.innerHTML = hasDctoCol
-    ? `
-      <td class="cell-producto" data-label="Producto (código)">
-        <input
-          type="text"
-          class="it-prod"
-          list="prodOptionsList"
-          placeholder="Escribe y pulsa Enter..."
-          autocomplete="off"
-          value="${esc(initialLabel)}"
-          data-selected-label="${esc(initialLabel)}"
-          data-typing="0"
-          required
-        />
-        <input type="hidden" class="it-codigo" value="${esc(item.codigo || "")}" />
-      </td>
-      <td class="it-marca" data-label="Marca">${esc(prod?.marca ?? "")}</td>
-      <td data-label="Cant."><input type="number" class="it-cant inp-cant num" step="1" min="1" max="32767" value="${item.cantidad ?? 1}" required /></td>
-      <td data-label="Dcto %"><input type="number" class="it-dcto num" step="0.01" min="0" max="100" value="${item.descuento_pct ?? 0}" /></td>
-      <td data-label="Precio U."><input type="number" class="it-precio inp-precio num" step="0.01" min="0" value="${snapshotPrice.toFixed(2)}" required /></td>
-      <td data-label="IVA"><input type="number" class="it-iva inp-iva num" step="0.01" min="0" max="1" value="${item.fraccioniva ?? 0.16}" /></td>
-      <td class="num it-monto line-sub" data-label="Monto">0,00</td>
-      <td class="cell-actions">
-        <div class="row-actions">
-          <button type="button" class="btn-sm it-edit-cache" title="Actualizar producto en caché (pendiente de sync)">✎</button>
-          <button type="button" class="btn-sm btn-danger btn-del" title="Quitar">✕</button>
-        </div>
-      </td>
-    `
-    : `
-      <td>
-        <input
-          type="text"
-          class="it-prod"
-          list="prodOptionsList"
-          placeholder="Escribe y pulsa Enter..."
-          autocomplete="off"
-          value="${esc(initialLabel)}"
-          data-selected-label="${esc(initialLabel)}"
-          data-typing="0"
-          required
-        />
-        <input type="hidden" class="it-codigo" value="${esc(item.codigo || "")}" />
-      </td>
-      <td><input type="number" class="inp-cant" step="1" min="1" max="32767" value="${item.cantidad ?? 1}" required /></td>
-      <td><input type="number" class="inp-precio" step="0.01" min="0" value="${snapshotPrice.toFixed(2)}" required /></td>
-      <td><input type="number" class="inp-desc" step="0.01" min="0" value="${item.descuento ?? 0}" /></td>
-      <td><input type="number" class="inp-iva" step="0.01" min="0" max="1" value="${item.fraccioniva ?? 0.16}" /></td>
-      <td class="num line-sub">0,00</td>
-      <td><button type="button" class="ghost btn-del">✕</button></td>
-    `;
-
-  const prodInput = tr.querySelector(".it-prod");
-  const codeInput = tr.querySelector(".it-codigo");
-  const inpPrecio = tr.querySelector(".inp-precio, .it-precio");
-
-  function applyProductoMatch(p) {
-    if (!p) return false;
-    const label = p.nombreproducto || p.codigo;
-    codeInput.value = p.codigo;
-    prodInput.value = label;
-    prodInput.dataset.selectedLabel = label;
-    prodInput.dataset.typing = "0";
-    const marcaCell = tr.querySelector(".it-marca");
-    if (marcaCell) marcaCell.textContent = p.marca ?? "";
-    if (p.preciounidad != null && toNum(inpPrecio?.value, 0) === 0) {
-      inpPrecio.value = Number(p.preciounidad).toFixed(2);
-    }
-    recalc();
-    return true;
-  }
-
-  prodInput.addEventListener("focus", () => {
-    if (prodInput.dataset.typing !== "1" && prodInput.value) prodInput.select();
-  });
-  prodInput.addEventListener("click", () => {
-    if (prodInput.dataset.typing !== "1" && prodInput.value) prodInput.select();
-  });
-  prodInput.addEventListener("input", () => {
-    prodInput.dataset.typing = "1";
-  });
-  prodInput.addEventListener("keydown", (e) => {
-    if (e.key !== "Enter") return;
-    e.preventDefault();
-    const match = findProductoByQuery(prodInput.value);
-    if (match) {
-      applyProductoMatch(match);
-      setStatus(`Seleccionado: ${match.nombreproducto || match.codigo}`, "ok");
-    } else {
-      setStatus(`No se encontró producto para "${prodInput.value.trim()}"`, "err");
-    }
-  });
-  prodInput.addEventListener("blur", () => {
-    if (prodInput.dataset.typing !== "1") return;
-    const match = findProductoByQuery(prodInput.value);
-    if (
-      match &&
-      String(match.nombreproducto || match.codigo).toLowerCase() ===
-        prodInput.value.trim().toLowerCase()
-    ) {
-      applyProductoMatch(match);
-    } else {
-      prodInput.value = prodInput.dataset.selectedLabel || "";
-      prodInput.dataset.typing = "0";
-    }
-  });
-
-  const editCacheBtn = tr.querySelector(".it-edit-cache");
-  if (editCacheBtn) {
-    editCacheBtn.addEventListener("click", () => {
-      const codigo = codeInput.value;
-      if (!codigo) return setStatus("Selecciona un producto primero.", "err");
-      const actual = productosMap.get(normCode(codigo)) || { codigo };
-      const nuevoNombre = prompt("Nombre del producto:", actual.nombreproducto ?? "");
-      if (nuevoNombre === null) return;
-      const nuevaMarca = prompt(
-        "Marca:",
-        actual.marca ?? tr.querySelector(".it-marca")?.textContent ?? ""
-      );
-      if (nuevaMarca === null) return;
-      const nuevoPrecio = toNum(inpPrecio?.value, 0);
-
-      productosList = markProductoDirty(
-        {
-          codigo,
-          nombreproducto: nuevoNombre.trim(),
-          marca: nuevaMarca.trim(),
-          preciounidad: nuevoPrecio,
-        },
-        productosList
-      );
-      productosMap = new Map(productosList.map((p) => [normCode(p.codigo), p]));
-      syncProdDatalist();
-      if (tr.querySelector(".it-marca")) {
-        tr.querySelector(".it-marca").textContent = nuevaMarca.trim();
-      }
-      prodInput.value = nuevoNombre.trim() || codigo;
-      prodInput.dataset.selectedLabel = prodInput.value;
-      updateSyncBadge();
-      setStatus(
-        `Producto ${codigo} actualizado en caché. Pulsa "↻ Catálogo" para subir.`,
-        "ok"
-      );
-    });
-  }
-
-  tr.querySelectorAll(
-    ".inp-cant, .inp-precio, .inp-desc, .inp-iva, .it-cant, .it-dcto, .it-precio, .it-iva"
-  ).forEach((el) => {
-    el.addEventListener("input", recalc);
-  });
-
-  tr.querySelector(".btn-del").addEventListener("click", () => {
-    tr.remove();
-    recalc();
-  });
-
-  body.appendChild(tr);
-  recalc();
 }
 
 function syncCotOptionsDatalist() {
@@ -530,7 +226,7 @@ function resetToNew() {
   if (body) body.innerHTML = "";
   syncClienteInfo();
   syncPdfLink(null);
-  addItemRow({});
+  itemsUI.addItemRow({});
   updateNavButtons();
   setStatus("Modo: Nueva cotización", "ok");
 }
@@ -570,8 +266,8 @@ async function openCotizacion(idcotizacion) {
   const body = getItemsBodyEl();
   if (body) {
     body.innerHTML = "";
-    detalles.forEach((d) => addItemRow(d, fallbackNames));
-    if (!detalles.length) addItemRow({});
+    detalles.forEach((d) => itemsUI.addItemRow(d, fallbackNames));
+    if (!detalles.length) itemsUI.addItemRow({});
   }
 
   updateNavButtons();
@@ -601,7 +297,7 @@ async function handleSubmit(e) {
     return;
   }
 
-  const items = collectRowItems().filter((r) => r.codigo);
+  const items = itemsUI.collectRowItems().filter((r) => r.codigo);
   if (!items.length) {
     setStatus("Selecciona o busca al menos un producto válido.", "err");
     return;
@@ -678,6 +374,19 @@ export async function initCotizacionesPage() {
   productosMap = catalogs.productosMap;
   condicionesPago = catalogs.condicionesPago || [];
   tiemposEntrega = catalogs.tiemposEntrega || [];
+  itemsUI = createCotizacionesItemsUI({
+    getBody: getItemsBodyEl,
+    getProductosList: () => productosList,
+    setProductosList: (list) => {
+      productosList = list;
+    },
+    getProductosMap: () => productosMap,
+    setProductosMap: (map) => {
+      productosMap = map;
+    },
+    setStatus,
+    updateSyncBadge,
+  });
 
   if ($("idcliente")) {
     $("idcliente").innerHTML = [
@@ -704,7 +413,7 @@ export async function initCotizacionesPage() {
   fillSelectOptions("condiciones", condicionesPago, "", "-- Seleccionar --");
   fillSelectOptions("tiempoentrega", tiemposEntrega, "", "-- Seleccionar --");
 
-  syncProdDatalist();
+  itemsUI.syncProdDatalist();
   syncClienteInfo();
   updateSyncBadge();
 
@@ -713,7 +422,7 @@ export async function initCotizacionesPage() {
   if ($("idcliente")) $("idcliente").addEventListener("change", syncClienteInfo);
 
   const addBtn = $("btnAddItem") || $("btnAddRow");
-  if (addBtn) addBtn.addEventListener("click", () => addItemRow({}));
+  if (addBtn) addBtn.addEventListener("click", () => itemsUI.addItemRow({}));
 
   if ($("btnNuevo")) $("btnNuevo").addEventListener("click", resetToNew);
   if ($("btnNueva")) $("btnNueva").addEventListener("click", resetToNew);
@@ -741,7 +450,7 @@ export async function initCotizacionesPage() {
         const sync = await syncProductosBidireccional(true);
         productosList = sync.productosList;
         productosMap = sync.productosMap;
-        syncProdDatalist();
+        itemsUI.syncProdDatalist();
         updateSyncBadge();
         const currentId = $("idcotizacion")?.value;
         if (currentId) await loadCotizacion(currentId, { cache: cotCache, forceRefresh: true });
