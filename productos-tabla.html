@@ -96,8 +96,6 @@
     .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .code-link { color: #60a5fa; font-weight: 700; text-decoration: none; white-space: nowrap; }
     .code-link:hover { text-decoration: underline; }
-    .badge-ok { color: var(--ok); font-weight: 600; }
-    .badge-susp { color: var(--danger); font-weight: 600; }
     .desc-cell { max-width: 340px; }
   </style>
 </head>
@@ -106,6 +104,7 @@
     <div class="topbar">
       <h1>Productos — Tabla Completa</h1>
       <div class="nav-group">
+        <button id="btnAgregar" type="button" class="btn-primary">+ Agregar producto</button>
         <button id="btnRecargar" type="button">↻ Recargar todo</button>
         <a class="btn" href="./productos.html">Ficha Productos</a>
         <a class="btn" href="./index.html">Inicio</a>
@@ -196,11 +195,24 @@ let sortCol = "codigo";
 let sortDir = "asc"; // "asc" | "desc"
 let sortType = "text";
 let page = 1;
+let editorMod = null;
+let tableBound = false;
 
 const $ = (id) => document.getElementById(id);
-const fmtMoney = (v) => v == null || v === ""
+const fmtNum = (v) => v == null || v === ""
   ? ""
   : Number(v).toLocaleString("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+async function getEditor() {
+  if (!editorMod) editorMod = await import("./js/productos-modal-editor.js");
+  return editorMod;
+}
+
+function setStatusMsg(msg, isErr = false) {
+  const el = $("statusText");
+  el.textContent = msg;
+  el.style.color = isErr ? "var(--danger)" : "var(--muted)";
+}
 
 async function fetchAllProductos() {
   const pageSize = 1000;
@@ -222,7 +234,7 @@ async function fetchAllProductos() {
     const batch = await res.json();
     if (!Array.isArray(batch) || batch.length === 0) break;
     acc.push(...batch);
-    $("statusText").textContent = `Cargando productos... (${acc.length} registros)`;
+    setStatusMsg(`Cargando productos... (${acc.length} registros)`);
     if (batch.length < pageSize) break;
     offset += pageSize;
   }
@@ -302,19 +314,24 @@ function renderTable() {
 
   $("tbodyProductos").innerHTML = slice.length
     ? slice.map(r => `
-      <tr>
+      <tr data-codigo="${esc(r.codigo)}">
         <td><a class="code-link" href="./productos.html?codigo=${encodeURIComponent(r.codigo)}">${esc(r.codigo)}</a></td>
-        <td class="desc-cell">${esc(r.nombreproducto || "")}</td>
-        <td>${esc(r.categoria || "")}</td>
-        <td>${esc(r.marca || "")}</td>
-        <td>${esc(r.nombrecompania || "")}</td>
-        <td>${esc(r.cantidadporunidad || "")}</td>
-        <td class="num">${esc(fmtMoney(r.costo))}</td>
-        <td class="num">${esc(fmtMoney(r.preciounidad))}</td>
-        <td class="num">${r.unidadesenexistencia ?? ""}</td>
-        <td class="num">${r.unidadesenpedido ?? ""}</td>
-        <td>${r.suspendido ? '<span class="badge-susp">Suspendido</span>' : '<span class="badge-ok">Activo</span>'}</td>
-        <td class="desc-cell">${esc(r.adicional || "")}</td>
+        <td class="desc-cell cell-edit" contenteditable="true" data-edit-col="nombreproducto">${esc(r.nombreproducto || "")}</td>
+        <td class="cell-edit" contenteditable="true" data-edit-col="categoria">${esc(r.categoria || "")}</td>
+        <td class="cell-edit" contenteditable="true" data-edit-col="marca">${esc(r.marca || "")}</td>
+        <td class="cell-edit" contenteditable="true" data-edit-col="nombrecompania">${esc(r.nombrecompania || "")}</td>
+        <td class="cell-edit" contenteditable="true" data-edit-col="cantidadporunidad">${esc(r.cantidadporunidad || "")}</td>
+        <td class="num cell-edit" contenteditable="true" data-edit-col="costo">${esc(r.costo ?? "")}</td>
+        <td class="num cell-edit" contenteditable="true" data-edit-col="preciounidad">${esc(r.preciounidad ?? "")}</td>
+        <td class="num cell-edit" contenteditable="true" data-edit-col="unidadesenexistencia">${r.unidadesenexistencia ?? ""}</td>
+        <td class="num cell-edit" contenteditable="true" data-edit-col="unidadesenpedido">${r.unidadesenpedido ?? ""}</td>
+        <td>
+          <select class="cell-select" data-edit-col="suspendido">
+            <option value="false" ${!r.suspendido ? "selected" : ""}>Activo</option>
+            <option value="true" ${r.suspendido ? "selected" : ""}>Suspendido</option>
+          </select>
+        </td>
+        <td class="desc-cell cell-edit" contenteditable="true" data-edit-col="adicional">${esc(r.adicional || "")}</td>
       </tr>
     `).join("")
     : `<tr><td colspan="12" style="text-align:center;color:var(--muted);padding:18px;">Sin resultados</td></tr>`;
@@ -325,8 +342,25 @@ function renderTable() {
   $("btnNext").disabled = page >= totalPages;
   $("btnLast").disabled = page >= totalPages;
 
-  $("statusText").textContent =
-    `Mostrando ${slice.length} de ${filteredRows.length} filtrados (${allRows.length} total en BD)`;
+  setStatusMsg(
+    `Mostrando ${slice.length} de ${filteredRows.length} filtrados (${allRows.length} total en BD) · Formato ref. precio: ${fmtNum(slice[0]?.preciounidad || 0)}`
+  );
+}
+
+async function bindTableEditing() {
+  if (tableBound) return;
+  const mod = await getEditor();
+  if (typeof mod.bindEditableTable !== "function") return;
+  mod.bindEditableTable(
+    $("tbodyProductos"),
+    () => allRows,
+    (updated) => {
+      const idx = allRows.findIndex(r => r.codigo === updated.codigo);
+      if (idx >= 0) allRows[idx] = { ...allRows[idx], ...updated };
+    },
+    (msg, isErr) => setStatusMsg(msg, isErr)
+  );
+  tableBound = true;
 }
 
 async function init() {
@@ -336,11 +370,27 @@ async function init() {
     populateCategorias(allRows);
     page = 1;
     applyFiltersAndSort();
+    await bindTableEditing();
   } catch (err) {
     console.error(err);
-    $("statusText").textContent = `Error al cargar: ${err.message}`;
+    setStatusMsg(`Error al cargar: ${err.message}`, true);
   }
 }
+
+$("btnAgregar").addEventListener("click", async () => {
+  const mod = await getEditor();
+  mod.openNuevoProductoModal({
+    getAllRows: () => allRows,
+    getCategoriaFiltro: () => $("selCategoria").value,
+    onRowSaved: (row, isNew) => {
+      const idx = allRows.findIndex(r => r.codigo === row.codigo);
+      if (idx >= 0) allRows[idx] = { ...allRows[idx], ...row };
+      else if (isNew) allRows.push(row);
+      populateCategorias(allRows);
+      applyFiltersAndSort();
+    }
+  });
+});
 
 document.querySelectorAll("#theadRow th").forEach(th => {
   th.addEventListener("click", () => {
